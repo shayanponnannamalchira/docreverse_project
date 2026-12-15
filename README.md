@@ -4,12 +4,15 @@
 
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue)
 ![Dependencies](https://img.shields.io/badge/core%20dependencies-none-brightgreen)
-![Tests](https://img.shields.io/badge/tests-32%20passing-brightgreen)
+[![tests](https://github.com/shayanponnannamalchira/docreverse_project/actions/workflows/tests.yml/badge.svg)](https://github.com/shayanponnannamalchira/docreverse_project/actions/workflows/tests.yml)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages and e-mails, and rebuilds the operating model they describe: **who does what, in which system, in what order, under which rules**, and **where the documents contradict each other or leave gaps**.
 
-- Runs **locally** on the Python standard library. No server, no cloud, no API key needed.
+![Overview page: counts, problems found with their evidence, and the items with the biggest knock-on effect](docs/images/overview.png)
+
+- **Web interface and command line**, both over the same engine.
+- Runs **locally** on the Python standard library. No packages to install, no cloud, no API key needed.
 - Reads `.txt .md .rst .log .html .csv .docx .xlsx .pptx .eml .pdf`
 - Builds a **knowledge graph** you can query, trace and export.
 - Every finding keeps the **sentence it came from**, so it can be checked.
@@ -22,6 +25,7 @@ DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages 
 - [Example](#example)
 - [Installation](#installation)
 - [Quick start](#quick-start)
+- [Web interface](#web-interface)
 - [Commands](#commands)
 - [How it works](#how-it-works)
 - [Using it on your own documents](#using-it-on-your-own-documents)
@@ -32,7 +36,6 @@ DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages 
 - [Privacy](#privacy)
 - [Extending](#extending)
 - [Roadmap](#roadmap)
-- [Contributing](#contributing)
 - [License](#license)
 
 ## Why
@@ -71,18 +74,18 @@ Passive voice is handled too: *"The Expense Report is approved by the Line Manag
 Across documents, `gaps` reports problems like these (abridged):
 
 ```text
-[WARN] conflicting_numbers: Possible conflict (business_day): 3 business days vs 5 business days for similar statements.
-[WARN] broken_reference: FIN-102 Expense Reimbursement SOP references HR-204, which is not in the corpus.
+[WARN] conflicting_numbers: Possible conflict: 3 business days vs 5 business days in similar statements.
+[WARN] broken_reference: FIN-102 Expense Reimbursement SOP references HR-204, which is not among the ingested documents.
 ```
 
-The repository includes a small made-up company in `sample_docs/` with deliberately planted problems, and a generated report in `out/example_report.md`.
+The repository includes a small made-up company in `sample_docs/` with deliberately planted problems, and a generated report in [docs/example_report.md](docs/example_report.md).
 
 ## Installation
 
 Requires **Python 3.9 or newer**. Nothing else is needed for the core.
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/shayanponnannamalchira/docreverse_project.git
 cd docreverse_project
 ```
 
@@ -97,27 +100,52 @@ pip install -e .         # optional: installs a `docreverse` command
 ## Quick start
 
 ```bash
-python scripts/make_samples.py              # optional: creates the .docx/.xlsx/.pptx samples
+python -m docreverse serve
+```
+
+Your browser opens. Choose **Add the sample documents** to try it on a made-up company, or drop in your own files.
+
+Prefer the terminal? The same engine is available as commands:
+
+```bash
 python -m docreverse ingest sample_docs     # read everything, build .docreverse/index.db
 python -m docreverse status
 python -m docreverse processes
 python -m docreverse processes --show "Expense" --mermaid
 python -m docreverse explain "Line Manager"
 python -m docreverse impact Concur
-python -m docreverse impact SAP --direction up
+python -m docreverse impact "Expense Reimbursement SOP" --direction up
 python -m docreverse gaps
 python -m docreverse ask "who approves expense claims over 2500"
 python -m docreverse report --out out/report.md
 python -m docreverse graph --format mermaid --out out/graph.mmd
 ```
 
-Re-running `ingest` is incremental: unchanged files are skipped.
+Re-running `ingest` is incremental: unchanged files are skipped, unless the vocabulary file changed.
+
+## Web interface
+
+| Page | What it is for |
+|---|---|
+| **Overview** | Counts, the most serious problems, and what would cause the most disruption |
+| **Processes** | Each recovered process as a step-by-step flow with owner, people, systems and decisions |
+| **Explore** | Interactive map. Pick a person, system or process to see what it affects, what it depends on and the sentences that say so |
+| **Issues** | Every gap and contradiction, with evidence |
+| **Ask** | Question in, facts and source passages out (or a written answer with the optional AI layer) |
+| **Documents** | Add files by drag and drop, or remove them |
+
+| Explore | Processes |
+|---|---|
+| ![Map with Concur selected, showing the roles and process that depend on it](docs/images/explore.png) | ![Severity 1 Response shown as six steps](docs/images/process.png) |
+
+It has light and dark themes, works on narrow screens and by keyboard, and loads nothing from the internet. The server listens on `127.0.0.1` only and refuses requests from other websites.
 
 ## Commands
 
 | Command | What it does | Useful options |
 |---|---|---|
 | `ingest PATH...` | Read files or folders and build the index | `--gazetteer FILE` `--force` `--prune` `--deep` |
+| `serve` | Open the web interface | `--port N` `--no-browser` `--gazetteer FILE` |
 | `status` | Counts of documents, processes, relations, rules, graph size | |
 | `processes` | List processes, or show one in full | `--show NAME` `--mermaid` |
 | `explain TOPIC` | Profile of a role, team, system, form or process | |
@@ -145,6 +173,8 @@ flowchart LR
     E --> F[(SQLite + full-text index)]
     F --> G[Knowledge graph]
     G --> H[explain / impact / gaps / ask / report]
+    H --> I[Web interface]
+    H --> J[Command line]
 ```
 
 1. **Read.** Each loader turns a file into neutral blocks (headings, paragraphs, list items, table rows, formulas, comments). Word, PowerPoint and Excel are parsed straight from their XML. Excel formulas and Word reviewer comments are kept.
@@ -211,14 +241,16 @@ docreverse_project/
 │   ├── qa.py             retrieval + graph facts -> answer
 │   ├── report.py         Markdown report with Mermaid diagrams
 │   ├── llm.py            optional AI layer
+│   ├── server.py         local web server and JSON API
+│   ├── web/              the interface: plain HTML, CSS and JavaScript
 │   ├── redact.py         removes sensitive tokens before AI calls
 │   ├── ingest/           text, html, office (docx/pptx/xlsx), other (csv/pdf/eml)
 │   └── extract/          entities, relations, processes, rules, facts
-├── tests/                32 tests and Office-file builders
+├── tests/                54 tests and Office-file builders
 ├── sample_docs/          fictional company documents with planted problems
 ├── scripts/make_samples.py
-├── docs/PROJECT_GUIDE.md detailed design guide
-└── out/                  example report and graph
+├── .github/workflows/    runs the tests on Linux and Windows
+└── docs/                 design guide, project report, example output, screenshots
 ```
 
 A detailed walk-through of every module is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md).
@@ -229,7 +261,7 @@ A detailed walk-through of every module is in [docs/PROJECT_GUIDE.md](docs/PROJE
 python -m unittest discover -s tests -t .
 ```
 
-The 32 tests cover entity and relation extraction, numbers and rules, every file loader, and an end-to-end run over the sample documents (search, impact, report, redaction).
+The 54 tests cover entity and relation extraction, numbers and rules, the main file loaders, the web API (including its security checks), and an end-to-end run over the sample documents (search, impact, report, redaction). GitHub Actions runs them on Linux and Windows.
 
 The results come from a small synthetic document set, so they show the mechanisms work, not how accurate the tool is on real company documents. No precision or recall has been measured on real data.
 
@@ -245,7 +277,7 @@ The results come from a small synthetic document set, so they show the mechanism
 
 ## Privacy
 
-Nothing leaves your machine unless you opt in to the AI features. The index is a local file; `.docreverse/` is git-ignored. Only analyse documents you are permitted to process, and treat generated reports with the same care as the source documents, since they quote them.
+Nothing leaves your machine unless you opt in to the AI features. The index is a local file; `.docreverse/` is git-ignored. Files added in the browser are copied to `uploads/` beside the index, and that copy is deleted when you remove the document. Only analyse documents you are permitted to process, and treat generated reports with the same care as the source documents, since they quote them.
 
 ## Extending
 
@@ -261,9 +293,12 @@ Nothing leaves your machine unless you opt in to the AI features. The index is a
 - [ ] Semantic (embedding) search alongside keyword search
 - [ ] Document version diffing
 - [ ] Responsibility matrix export (RACI)
-- [ ] Small web interface
+- [x] Web interface
 - [ ] Labelled evaluation set from real documents
 
+## License
+
+[MIT](LICENSE)
 
 ## Author
 

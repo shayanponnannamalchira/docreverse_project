@@ -11,7 +11,7 @@ from .extract.facts import extract_facts, extract_references, extract_terms
 from .extract.processes import extract_processes
 from .extract.relations import extract_relations
 from .extract.rules import extract_rule
-from .ingest import LoaderError, load_document
+from .ingest import load_document
 from .models import Block, Document, Extraction, Mention
 from .store import Store
 from .textutil import split_sentences
@@ -78,22 +78,28 @@ def discover(paths: Iterable[str]) -> List[Path]:
 
 
 def ingest(paths: Iterable[str], store: Store, cfg: Config, gaz: Optional[Gazetteer] = None, force: bool = False,
-           log: Callable[[str], None] = print) -> dict:
+           log: Callable[[str], None] = print,
+           enrich: Optional[Callable[[Document, Extraction], int]] = None) -> dict:
+    """Read, analyse and store every supported file. `enrich` may add to each extraction (used by `--deep`)."""
+    signature = gaz.signature() if gaz else ""
     stats = {"added": 0, "updated": 0, "unchanged": 0, "failed": 0}
     for f in discover(paths):
         try:
             doc = load_document(f)
-        except (LoaderError, OSError, Exception) as e:   # one bad file must never stop the batch
+            if signature:
+                doc.sha += f"+{signature}"      # a new vocabulary makes an unchanged file worth re-reading
+            existing = store.document_sha(doc.path)
+            if existing == doc.sha and not force and not enrich:
+                stats["unchanged"] += 1
+                continue
+            ex = analyse_document(doc, gaz)
+            extra = f" (+{enrich(doc, ex)} items from LLM)" if enrich else ""
+        except Exception as e:                  # one bad file must never stop the batch
             stats["failed"] += 1
             log(f"  ! {f}: {e}")
             continue
-        existing = store.document_sha(doc.path)
-        if existing == doc.sha and not force:
-            stats["unchanged"] += 1
-            continue
-        ex = analyse_document(doc, gaz)
         store.save_document(doc, ex, make_chunks(doc, cfg.chunk_chars, cfg.chunk_overlap))
         stats["updated" if existing else "added"] += 1
         log(f"  + {f}  [{doc.doc_type}] {len(doc.sections)} sections, {len(ex.processes)} processes, "
-            f"{len(ex.relations)} relations, {len(ex.rules)} rules")
+            f"{len(ex.relations)} relations, {len(ex.rules)} rules{extra}")
     return stats

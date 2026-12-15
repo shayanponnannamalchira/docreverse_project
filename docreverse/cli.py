@@ -3,56 +3,56 @@ from __future__ import annotations
 
 import argparse
 import sys
+from functools import partial
 from pathlib import Path
 
 from . import __version__
 from .analyze import Analyzer
 from .config import DEFAULT_DB, Config
-from .extract.entities import Gazetteer
+from .extract.entities import Gazetteer, GazetteerError
 from .llm import LLM, deep_enrich
 from .model import Model
-from .pipeline import analyse_document, discover, ingest, make_chunks
+from .pipeline import ingest
 from .qa import ask
 from .report import build_report, process_mermaid
 from .store import Store
 from .textutil import shorten
 
 
+class UsageError(Exception):
+    """Something the user can fix; printed without a traceback."""
+
+
 def _open(args) -> Store:
+    if not Path(args.db).exists():
+        raise UsageError(f"No index at {args.db}. Build one first:  python -m docreverse ingest <folder>")
     return Store(args.db)
 
 
 def cmd_ingest(args) -> int:
-    cfg = Config(db_path=args.db)
-    store = Store(cfg.db_path)
+    missing = [p for p in args.paths if not Path(p).exists()]
+    if missing:
+        raise UsageError(f"Not found: {', '.join(missing)}")
     gaz = Gazetteer.load(args.gazetteer)
-    print(f"Ingesting into {cfg.db_path}")
+    cfg = Config(db_path=args.db)
+    enrich = None
     if args.deep:
         llm = LLM(cfg)
         if not llm.available:
-            print("--deep needs ANTHROPIC_API_KEY and `pip install anthropic`", file=sys.stderr)
-            return 2
-        from .ingest import load_document
-        total = 0
-        for f in discover(args.paths):
-            try:
-                doc = load_document(f)
-            except Exception as e:
-                print(f"  ! {f}: {e}")
-                continue
-            ex = analyse_document(doc, gaz)
-            added = deep_enrich(doc, ex, llm)
-            store.save_document(doc, ex, make_chunks(doc, cfg.chunk_chars, cfg.chunk_overlap))
-            total += added
-            print(f"  + {f}  (+{added} items from LLM)")
-        stats = {"deep_items": total}
-    else:
-        stats = ingest(args.paths, store, cfg, gaz, force=args.force)
+            raise UsageError("--deep needs ANTHROPIC_API_KEY and `pip install anthropic`")
+        enrich = partial(deep_enrich, llm=llm)
+    store = Store(cfg.db_path)
+    print(f"Ingesting into {cfg.db_path}")
+    stats = ingest(args.paths, store, cfg, gaz, force=args.force, enrich=enrich)
     if args.prune:
-        gone = store.prune_missing()
-        stats["pruned"] = len(gone)
+        stats["pruned"] = len(store.prune_missing())
     print("Done:", ", ".join(f"{k}={v}" for k, v in stats.items()))
     return 0
+
+
+def cmd_serve(args) -> int:
+    from .server import serve
+    return serve(args.db, port=args.port, open_browser=not args.no_browser, gaz=Gazetteer.load(args.gazetteer))
 
 
 def cmd_status(args) -> int:
@@ -200,6 +200,12 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--deep", action="store_true", help="LLM-assisted extraction (needs ANTHROPIC_API_KEY)")
     s.set_defaults(fn=cmd_ingest)
 
+    s = sub.add_parser("serve", help="open the web interface in your browser")
+    s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--no-browser", action="store_true", help="do not open a browser window")
+    s.add_argument("--gazetteer", help="JSON vocabulary applied to documents added in the browser")
+    s.set_defaults(fn=cmd_serve)
+
     s = sub.add_parser("status", help="corpus statistics"); s.set_defaults(fn=cmd_status)
 
     s = sub.add_parser("processes", help="list processes or show one")
@@ -238,8 +244,15 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    for stream in (sys.stdout, sys.stderr):     # legacy Windows consoles cannot print every character
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
     args = build_parser().parse_args(argv)
-    return args.fn(args)
+    try:
+        return args.fn(args)
+    except (UsageError, GazetteerError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

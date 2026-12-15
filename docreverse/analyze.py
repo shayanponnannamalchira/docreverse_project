@@ -8,12 +8,15 @@ from datetime import datetime
 from typing import Dict, List, Optional
 
 from .model import Model
-from .textutil import content_words, jaccard, norm_key
+from .textutil import content_words, has_term, jaccard, norm_key
 
 DATE_FORMATS = ["%Y-%m-%d", "%B %d, %Y", "%d %B %Y", "%b %d, %Y", "%d %b %Y", "%m/%d/%Y", "%d/%m/%Y", "%Y/%m/%d", "%B %Y"]
 ACRONYM_STOP = set(
     """PDF USD EUR GBP CSV FAQ AM PM UTC OK ID US UK EU FYI CEO CFO CTO COO HR IT QA PMO SOC NOC HTML URL JSON XML SMS NA TBD
     ASAP CC BCC RE FW AND OR NOT THE ALL ANY NO YES API""".split())
+
+# What a deadline or limit is *about*; stemmed the way content_words() does it.
+SUBJECT_NOUNS = {"claim", "request", "invoice", "contract", "agreement", "order", "receipt", "proposal", "voucher", "certificate"}
 
 
 @dataclass
@@ -103,7 +106,7 @@ class Analyzer:
                 continue
             seen.add(key)
             if r["kind"] == "code" and r["target"] not in by_code:
-                out.append(Finding("warn", "broken_reference", f"{self.m.doc_label(r['doc_id'])} references {r['target']}, which is not in the corpus.", [r["evidence"]]))
+                out.append(Finding("warn", "broken_reference", f"{self.m.doc_label(r['doc_id'])} references {r['target']}, which is not among the ingested documents.", [r["evidence"]]))
             elif r["kind"] == "named":
                 k = norm_key(r["target"])
                 if not any(k in t or t in k for t in titles):
@@ -158,6 +161,9 @@ class Analyzer:
                     a, b = facts[i], facts[j]
                     if a["value"] == b["value"] or a["sentence"] == b["sentence"]:
                         continue
+                    about_a, about_b = words[i] & SUBJECT_NOUNS, words[j] & SUBJECT_NOUNS
+                    if about_a and about_b and not about_a & about_b:
+                        continue                # a deadline for claims cannot contradict one for access requests
                     if len(words[i] & words[j]) < 3 or jaccard(words[i], words[j]) < min_similarity:
                         continue
                     key = tuple(sorted((a["sentence"], b["sentence"])))
@@ -165,7 +171,7 @@ class Analyzer:
                         continue
                     seen.add(key)
                     out.append(Finding("warn", "conflicting_numbers",
-                                       f"Possible conflict ({unit}): {a['raw']} vs {b['raw']} for similar statements.",
+                                       f"Possible conflict: {a['raw']} vs {b['raw']} in similar statements.",
                                        [f"{self.m.doc_label(a['doc_id'])}: {a['sentence']}", f"{self.m.doc_label(b['doc_id'])}: {b['sentence']}"]))
         return out
 
@@ -192,10 +198,11 @@ class Analyzer:
     # ------------------------------------------------------------------ "how does X work?"
     def explain(self, topic: str) -> Optional[dict]:
         hits = self.g.find(topic)
-        t = norm_key(topic)
-        procs = [p for p in self.m.processes if t in norm_key(p["name"]) or t in [norm_key(s) for s in p["systems"]]
-                 or (p["owner"] and t in norm_key(p["owner"])) or t in [norm_key(r) for r in p["roles"]]
-                 or any(t in norm_key(s["text"]) for s in p["steps"])]
+        t = topic.strip()
+        if hits and (topic in self.g.nodes or norm_key(self.g.nodes[hits[0]].label) == norm_key(topic)):
+            t = self.g.nodes[hits[0]].label         # the name as the documents write it
+        procs = [p for p in self.m.processes
+                 if any(has_term(t, x) for x in [p["name"], p["owner"] or "", *p["systems"], *p["roles"], *(s["text"] for s in p["steps"])])]
         if not hits and not procs:
             return None
         info: dict = {"topic": topic, "node": None, "outgoing": [], "incoming": [], "processes": procs,
@@ -206,6 +213,6 @@ class Analyzer:
             info["outgoing"] = [(e.rel, self.g.nodes[e.dst].label, e.evidence[:1]) for e in self.g.out_edges(nid)]
             info["incoming"] = [(self.g.nodes[e.src].label, e.rel, e.evidence[:1]) for e in self.g.in_edges(nid)]
             info["documents"] = [self.m.doc_label(d) for d in sorted(self.g.nodes[nid].docs)]
-        info["rules"] = [r for r in self.m.rules if t in norm_key(r["text"])][:12]
-        info["terms"] = [x for x in self.m.terms if t in norm_key(x["term"]) or t == norm_key(x["term"])][:3]
+        info["rules"] = [r for r in self.m.rules if has_term(t, r["text"])][:12]
+        info["terms"] = [x for x in self.m.terms if has_term(t, x["term"])][:3]
         return info

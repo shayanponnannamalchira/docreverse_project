@@ -7,9 +7,9 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import Dict, List, Optional
 
 from .config import Config
+from .extract.entities import find_spans
 from .models import Document, Extraction, Process, Relation, Rule, Step, Term
 from .redact import redact
 
@@ -58,10 +58,26 @@ EXTRACT_SYSTEM = (
 def _parse_json(text: str) -> dict:
     text = re.sub(r"^```(?:json)?|```$", "", text.strip(), flags=re.M).strip()
     try:
-        return json.loads(text)
+        data = json.loads(text)
     except json.JSONDecodeError:
         m = re.search(r"\{.*\}", text, re.S)
-        return json.loads(m.group(0)) if m else {}
+        data = json.loads(m.group(0)) if m else {}
+    return data if isinstance(data, dict) else {}
+
+
+def _dicts(data: dict, key: str) -> list:
+    """The model's list under `key`, keeping only well-formed items."""
+    items = data.get(key)
+    return [x for x in items if isinstance(x, dict)] if isinstance(items, list) else []
+
+
+def _kind(name: str, default: str) -> str:
+    spans = find_spans(name)
+    return spans[0].kind if spans else default
+
+
+PREDICATES = {"approves", "reviews", "responsible_for", "reports_to", "sends_to", "uses", "depends_on", "triggers", "creates"}
+MODALITIES = {"obligation", "prohibition", "recommendation", "permission"}
 
 
 def deep_enrich(doc: Document, ex: Extraction, llm: LLM, max_sections: int = 25) -> int:
@@ -75,23 +91,27 @@ def deep_enrich(doc: Document, ex: Extraction, llm: LLM, max_sections: int = 25)
             data = _parse_json(llm.complete(EXTRACT_SYSTEM, f"Document: {doc.title}\nSection: {sec.heading}\n\n{sec.text[:6000]}", 1800))
         except Exception:
             continue
-        for p in data.get("processes", []):
-            steps = [Step(i + 1, s.get("text", ""), s.get("actor")) for i, s in enumerate(p.get("steps", [])) if s.get("text")]
+        for p in _dicts(data, "processes"):
+            steps = [Step(i, s["text"], s.get("actor"), sorted({x.name for x in find_spans(s["text"]) if x.kind == "system"}))
+                     for i, s in enumerate((s for s in _dicts(p, "steps") if s.get("text")), start=1)]
             if p.get("name") and len(steps) >= 2 and p["name"].lower() not in known_proc:
-                ex.processes.append(Process(p["name"], sec.heading, steps, p.get("owner"), "stated" if p.get("owner") else "", source="llm"))
+                ex.processes.append(Process(p["name"], sec.heading, steps, p.get("owner"), "stated" if p.get("owner") else "",
+                                            systems=sorted({x for s in steps for x in s.systems}),
+                                            roles=sorted({s.actor for s in steps if s.actor}), source="llm"))
                 known_proc.add(p["name"].lower())
                 added += 1
-        for r in data.get("relations", []):
+        for r in _dicts(data, "relations"):
             key = (str(r.get("subject", "")).lower(), r.get("predicate"), str(r.get("object", "")).lower())
-            if all(key) and key not in known_rel:
-                ex.relations.append(Relation(r["subject"], "role", r["predicate"], r["object"], "artifact", sec.heading, sec.heading, "llm"))
+            if all(key) and r["predicate"] in PREDICATES and key not in known_rel:
+                ex.relations.append(Relation(r["subject"], _kind(r["subject"], "role"), r["predicate"], r["object"],
+                                             _kind(r["object"], "system" if r["predicate"] == "uses" else "artifact"), sec.heading, sec.heading, "llm"))
                 known_rel.add(key)
                 added += 1
-        for r in data.get("rules", []):
+        for r in _dicts(data, "rules"):
             if r.get("text"):
-                ex.rules.append(Rule(r.get("modality", "obligation"), r["text"], sec.heading, "llm"))
+                ex.rules.append(Rule(r["modality"] if r.get("modality") in MODALITIES else "obligation", r["text"], sec.heading, "llm"))
                 added += 1
-        for t in data.get("terms", []):
+        for t in _dicts(data, "terms"):
             if t.get("term") and t.get("definition"):
                 ex.terms.append(Term(t["term"], t["definition"]))
                 added += 1

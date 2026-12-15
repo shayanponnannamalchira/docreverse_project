@@ -41,7 +41,9 @@ for entities and relations -> sections with ordered steps become `Process`es -> 
 
 ```
 docreverse/
-  cli.py            argparse commands (ingest, status, processes, explain, impact, gaps, ask, search, graph, report)
+  cli.py            argparse commands (ingest, serve, status, processes, explain, impact, gaps, ask, search, graph, report)
+  server.py         local web interface: JSON API on 127.0.0.1 (stdlib http.server)
+  web/              the page itself: index.html, app.css, app.js (no build step, no CDN)
   config.py         defaults (DB path, chunk size, model name, supported extensions)
   models.py         dataclasses: Block, Section, Document, Mention, Relation, Step, Process, Rule, Fact, Reference, Term
   textutil.py       sentence splitter, stop-words, light stemmer, helpers
@@ -55,7 +57,7 @@ docreverse/
   analyze.py        overview, ownership, systems map, gaps, conflicts, critical nodes, explain
   qa.py             retrieval + graph facts -> answer
   llm.py / redact.py optional LLM calls; PII/secret redaction before anything leaves the machine
-tests/              32 unit/integration tests (stdlib unittest) + Office-file builders
+tests/              54 unit/integration tests (stdlib unittest) + Office-file builders
 sample_docs/        fictional company corpus with deliberately planted problems
 scripts/make_samples.py   writes the .docx/.xlsx/.pptx samples
 ```
@@ -119,6 +121,13 @@ file decides whether to re-analyse.
 * `report.py` - one Markdown report: overview, inventory, per-process Mermaid flowcharts, responsibility table, systems map,
   critical dependencies, rules digest, glossary, gaps, knowledge graph.
 
+### 4.5b Web interface (`server.py`, `web/`)
+`docreverse serve` wraps the same `Model`/`Analyzer`/`ask` objects the CLI uses in a small JSON API. `App` holds the logic and
+`Handler` only does HTTP, so behaviour is testable without a browser. The model is cached and rebuilt when the index changes,
+including when the CLI changes it (SQLite's `PRAGMA data_version`). The server binds to 127.0.0.1, rejects foreign `Host` headers
+(DNS rebinding) and requires a custom header for every write (cross-site requests). The page builds its DOM from text nodes only,
+so markup inside a document is shown, never executed. Files added in the browser are copied to `uploads/` next to the index.
+
 ### 4.6 Optional LLM (`llm.py`, `redact.py`)
 `ask` uses the model named in `DOCREVERSE_MODEL` (default `claude-sonnet-5-5`). `ingest --deep` asks the LLM to extract
 processes/relations/rules/terms per section as JSON and merges them marked `source='llm'`. Before any text is sent,
@@ -159,4 +168,4 @@ best-effort - do not send documents you are not permitted to share. Add `.docrev
 ## 9. Roadmap ideas
 
 OCR for scans; spreadsheet formula dependency graph; embeddings for semantic search; document diffing across versions;
-RACI matrix export; a small web UI over the Markdown/Mermaid outputs.
+RACI matrix export.

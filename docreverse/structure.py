@@ -101,7 +101,7 @@ def build_document(path: Path, blocks: List[Block], meta: Dict[str, str]) -> Doc
             break
 
     return Document(
-        path=str(path),
+        path=str(path.resolve()),
         title=title.strip(),
         doc_type=_classify(path, title, blocks),
         doc_code=code,

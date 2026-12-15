@@ -89,7 +89,9 @@ def _free_object(rest: str) -> Optional[Tuple[str, str, str]]:
         m = rx.match(rest)
         if m:
             obj = _OBJ_CUT.split(m.group(1), maxsplit=1)[0].strip()
-            obj = strip_leading(obj)
+            obj = strip_leading(obj).strip(" \"'“”‘’")
+            if "(" not in obj:
+                obj = obj.rstrip(")").rstrip(" \"'“”‘’")
             words = obj.split()
             if not words or len(obj) < 3:
                 return None
@@ -98,6 +100,8 @@ def _free_object(rest: str) -> Optional[Tuple[str, str, str]]:
 
 
 def extract_relations(sentence: str, spans: List[Span], section: str) -> List[Relation]:
+    if sentence.rstrip().endswith("?"):     # a question states nothing
+        return []
     rels: List[Relation] = []
     seen = set()
     evidence = shorten(sentence, 240)

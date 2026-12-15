@@ -4,6 +4,14 @@ from __future__ import annotations
 import zipfile
 from xml.sax.saxutils import escape
 
+
+class ZipFile(zipfile.ZipFile):
+    """Writes every entry with a fixed timestamp so regenerating the samples gives identical files."""
+
+    def writestr(self, name, data):
+        super().writestr(zipfile.ZipInfo(name, (2025, 1, 1, 0, 0, 0)), data)
+
+
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
 
@@ -32,7 +40,7 @@ def make_docx(path, items):
                  '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
                  '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>')
     comments = [t for k, t in items if k == "comment"]
-    with zipfile.ZipFile(path, "w") as z:
+    with ZipFile(path, "w") as z:
         z.writestr("word/document.xml", document)
         z.writestr("word/styles.xml", styles)
         z.writestr("word/numbering.xml", numbering)
@@ -70,7 +78,7 @@ def make_xlsx(path, sheet_name, rows, formulas):
           f'<sheets><sheet name="{escape(sheet_name)}" sheetId="1" r:id="rId1"/></sheets></workbook>')
     rels = ('<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>')
-    with zipfile.ZipFile(path, "w") as z:
+    with ZipFile(path, "w") as z:
         z.writestr("xl/workbook.xml", wb)
         z.writestr("xl/_rels/workbook.xml.rels", rels)
         z.writestr("xl/worksheets/sheet1.xml", sheet)
@@ -81,7 +89,7 @@ def make_pptx(path, slides):
     """slides: list of (title, [bullets])"""
     a = "http://schemas.openxmlformats.org/drawingml/2006/main"
     p = "http://schemas.openxmlformats.org/presentationml/2006/main"
-    with zipfile.ZipFile(path, "w") as z:
+    with ZipFile(path, "w") as z:
         for i, (title, bullets) in enumerate(slides, start=1):
             paras = "".join(f"<a:p><a:r><a:t>{escape(b)}</a:t></a:r></a:p>" for b in bullets)
             xml = (f'<?xml version="1.0"?><p:sld xmlns:a="{a}" xmlns:p="{p}"><p:cSld><p:spTree>'

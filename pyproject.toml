@@ -4,9 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "docreverse"
-version = "1.0.0"
+version = "1.1.0"
 description = "Reverse-engineer company documents into a queryable model of how the organisation works."
 readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Shayan Ponnanna Malchira" }]
 requires-python = ">=3.9"
 dependencies = []          # the core is pure standard library
 
@@ -20,3 +22,6 @@ docreverse = "docreverse.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["docreverse*"]
+
+[tool.setuptools.package-data]
+docreverse = ["web/*"]

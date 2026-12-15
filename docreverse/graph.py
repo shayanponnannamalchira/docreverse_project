@@ -78,7 +78,11 @@ class KnowledgeGraph:
         return sum(e.weight for (s, d, _), e in self.edges.items() if nid in (s, d))
 
     def find(self, query: str, kinds: Optional[Iterable[str]] = None) -> List[str]:
+        if query in self.nodes:          # an exact node id, e.g. "system:sap"
+            return [query]
         q = norm_key(query)
+        if not q:
+            return []
         qtokens = set(re.findall(r"\w+", q))
         ranked = []
         for nid, n in self.nodes.items():

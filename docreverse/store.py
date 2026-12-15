@@ -32,10 +32,10 @@ CHILD_TABLES = ["sections", "mentions", "relations", "processes", "rules", "fact
 
 
 class Store:
-    def __init__(self, path: str = ".docreverse/index.db"):
+    def __init__(self, path: str = ".docreverse/index.db", check_same_thread: bool = True):
         if path != ":memory:":
             Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.con = sqlite3.connect(path)
+        self.con = sqlite3.connect(path, check_same_thread=check_same_thread)
         self.con.row_factory = sqlite3.Row
         self.con.executescript(SCHEMA)
         self.fts = True

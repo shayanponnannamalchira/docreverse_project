@@ -56,6 +56,14 @@ def norm_key(name: str) -> str:
     return " ".join(name.lower().split())
 
 
+def has_term(term: str, text: str) -> bool:
+    """True if `term` occurs in `text` as whole words ('HR' is not in 'three'). A plural 's' is allowed."""
+    if term.isupper() and term.lower() in STOPWORDS:        # the IT team, not the word "it"
+        return re.search(rf"\b{re.escape(term)}\b", text) is not None
+    term = norm_key(term)
+    return bool(term) and re.search(rf"(?<!\w){re.escape(term)}s?(?!\w)", norm_key(text)) is not None
+
+
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 

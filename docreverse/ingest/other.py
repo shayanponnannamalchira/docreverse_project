@@ -57,10 +57,12 @@ def _strip_repeated_lines(pages: List[str]) -> List[str]:
 
 def load_pdf(path: Path) -> Tuple[List[Block], Dict[str, str]]:
     pages: List[str] = []
+    title = ""
     try:
         from pypdf import PdfReader  # type: ignore
         reader = PdfReader(str(path))
         pages = [(p.extract_text() or "") for p in reader.pages]
+        title = str((reader.metadata and reader.metadata.title) or "").strip()
     except ImportError:
         exe = shutil.which("pdftotext")
         if not exe:
@@ -70,7 +72,9 @@ def load_pdf(path: Path) -> Tuple[List[Block], Dict[str, str]]:
     text = "\n\n".join(_strip_repeated_lines(pages))
     if not text.strip():
         raise LoaderError(f"{path.name}: no extractable text (scanned PDF?). OCR it first, e.g. with ocrmypdf.")
-    return parse_plaintext(text), {}
+    # PDF text has no reliable headings, so the title comes from the file's properties or its name
+    title = title or path.stem.replace("_", " ")
+    return [Block("heading", title, 1)] + parse_plaintext(text), {}
 
 
 def load_eml(path: Path) -> Tuple[List[Block], Dict[str, str]]:

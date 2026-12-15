@@ -6,6 +6,7 @@ user-supplied gazetteer for names the heuristics cannot guess.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -23,6 +24,10 @@ class Span:
     kind: str     # role | team | system | artifact
 
 
+class GazetteerError(Exception):
+    pass
+
+
 @dataclass
 class Gazetteer:
     """Optional company vocabulary: {"systems": [...], "roles": [...], "teams": [...], "aliases": {"SAP ERP": "SAP"}}"""
@@ -35,9 +40,20 @@ class Gazetteer:
     def load(cls, path: Optional[str]) -> "Gazetteer":
         if not path:
             return cls()
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError) as e:
+            raise GazetteerError(f"Cannot read vocabulary file {path}: {e}") from e
+        if not isinstance(data, dict) or not all(isinstance(data.get(k, []), list) for k in ("systems", "roles", "teams")) \
+                or not isinstance(data.get("aliases", {}), dict):
+            raise GazetteerError(f'{path}: expected {{"systems": [...], "roles": [...], "teams": [...], "aliases": {{...}}}}')
         return cls(set(data.get("systems", [])), set(data.get("roles", [])), set(data.get("teams", [])),
                    dict(data.get("aliases", {})))
+
+    def signature(self) -> str:
+        """Changes whenever the vocabulary does, so documents get re-analysed. Empty for an empty vocabulary."""
+        parts = [sorted(self.systems), sorted(self.roles), sorted(self.teams), sorted(self.aliases.items())]
+        return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:12] if any(parts) else ""
 
     def canonical(self, name: str) -> str:
         return self.aliases.get(name) or self.aliases.get(name.lower()) or name
@@ -62,7 +78,7 @@ ROLE_RE = re.compile(rf"\b({_CAP}(?:{_ROLE_HEADS})s?)\b")
 SPECIAL_ROLE_RE = re.compile(r"\b(VP(?: of [A-Z][A-Za-z]+)?|Head of [A-Z][A-Za-z]+|Chief [A-Z][a-z]+ Officer)\b")
 TEAM_RE = re.compile(rf"\b({_CAP}(?:{_TEAM_HEADS})s?)\b")
 DEPT_RE = re.compile(
-    r"\b(HR|IT|QA|PMO|SOC|NOC|R&D|Finance|Legal|Procurement|Payroll|Compliance|Facilities|Engineering|"
+    r"\b(Accounts Payable|Accounts Receivable|Human Resources|HR|IT|QA|PMO|SOC|NOC|R&D|Finance|Legal|Procurement|Payroll|Compliance|Facilities|Engineering|"
     r"Marketing|Sales|Operations)\b(?![ ]+[A-Z][a-z])")
 ARTIFACT_RE = re.compile(rf"\b({_CAP1}(?:{_ARTIFACT_HEADS})s?)\b")
 

@@ -8,6 +8,9 @@ from typing import Dict, List, Optional, Tuple
 from ..models import Block
 
 
+_BLOCK_TAGS = {"p", "div", "section", "article", "main", "blockquote", "dd", "dt"}
+
+
 class _Collector(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -49,8 +52,11 @@ class _Collector(HTMLParser):
             self._lists.append(tag)
         elif tag in ("h1", "h2", "h3", "h4", "h5", "h6"):
             self._begin("heading", int(tag[1]))
-        elif tag == "p":
-            self._begin("paragraph")
+        elif tag in _BLOCK_TAGS:
+            if self._cur is None or self._cur[0] not in ("list_item", "cell"):   # <li><p>text</p></li> stays a list item
+                self._begin("paragraph")
+            else:
+                self._buf.append(" ")
         elif tag == "li":
             self._begin("list_item", max(len(self._lists) - 1, 0), bool(self._lists and self._lists[-1] == "ol"))
         elif tag == "table":
@@ -72,18 +78,21 @@ class _Collector(HTMLParser):
             if self._lists:
                 self._lists.pop()
             self._end()
-        elif tag in ("h1", "h2", "h3", "h4", "h5", "h6", "p", "li", "td", "th"):
+        elif tag in ("h1", "h2", "h3", "h4", "h5", "h6", "li", "td", "th"):
             self._end()
+        elif tag in _BLOCK_TAGS:
+            if self._cur is not None and self._cur[0] == "paragraph":
+                self._end()
+            else:
+                self._buf.append(" ")
         elif tag == "tr":
             self._end()
             row, self._row = self._row or [], None
             cells = [t for k, t in row if k == "cell"]
-            is_header = any(k == "th_marker" for k, _ in row)
+            is_header = sum(k == "th_marker" for k, _ in row) >= len(cells)   # a lone <th> is a row label
             if cells:
                 if is_header or not self._headers:
-                    self._headers = cells
-                    if not is_header:   # first row without <th>: treat as header
-                        pass
+                    self._headers = cells        # a first row without <th> is treated as the header too
                 elif len(cells) == len(self._headers):
                     self.blocks.append(Block("table_row", "; ".join(f"{h}: {c}" for h, c in zip(self._headers, cells) if c)))
                 else:
@@ -95,6 +104,9 @@ class _Collector(HTMLParser):
         if self._in_title:
             self.title += data
         elif self._cur is not None:
+            self._buf.append(data)
+        elif data.strip() and self._row is None:
+            self._begin("paragraph")             # bare text in <body>, <span>...
             self._buf.append(data)
 
 
