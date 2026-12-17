@@ -253,7 +253,7 @@ docreverse_project/
 └── docs/                 design guide, project report, example output, screenshots
 ```
 
-A detailed walk-through of every module is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md).
+For a plain-language explanation, read the [project report](docs/Project_Report.pdf). A detailed walk-through of every module is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md).
 
 ## Testing
 
