@@ -14,8 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest]   # newer Ubuntu images have no Python 3.9
-        python: ["3.9", "3.13"]
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.10", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

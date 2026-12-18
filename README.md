@@ -2,7 +2,7 @@
 
 **Reverse-engineer company documents into a queryable model of how the organisation actually works.**
 
-![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Dependencies](https://img.shields.io/badge/core%20dependencies-none-brightgreen)
 [![tests](https://github.com/shayanponnannamalchira/docreverse_project/actions/workflows/tests.yml/badge.svg)](https://github.com/shayanponnannamalchira/docreverse_project/actions/workflows/tests.yml)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
@@ -82,7 +82,7 @@ The repository includes a small made-up company in `sample_docs/` with deliberat
 
 ## Installation
 
-Requires **Python 3.9 or newer**. Nothing else is needed for the core.
+Requires **Python 3.10 or newer**. Nothing else is needed for the core.
 
 ```bash
 git clone https://github.com/shayanponnannamalchira/docreverse_project.git

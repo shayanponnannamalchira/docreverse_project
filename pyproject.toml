@@ -9,7 +9,7 @@ description = "Reverse-engineer company documents into a queryable model of how 
 readme = "README.md"
 license = { text = "MIT" }
 authors = [{ name = "Shayan Ponnanna Malchira" }]
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = []          # the core is pure standard library
 
 [project.optional-dependencies]
