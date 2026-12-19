@@ -32,6 +32,7 @@ DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages 
 - [Optional AI mode](#optional-ai-mode)
 - [Project structure](#project-structure)
 - [Testing](#testing)
+- [Accuracy](#accuracy)
 - [Limitations](#limitations)
 - [Privacy](#privacy)
 - [Extending](#extending)
@@ -246,7 +247,8 @@ docreverse_project/
 │   ├── redact.py         removes sensitive tokens before AI calls
 │   ├── ingest/           text, html, office (docx/pptx/xlsx), other (csv/pdf/eml)
 │   └── extract/          entities, relations, processes, rules, facts
-├── tests/                54 tests and Office-file builders
+├── eval/                 held-out documents, hand labels and the accuracy script
+├── tests/                58 tests and Office-file builders
 ├── sample_docs/          fictional company documents with planted problems
 ├── scripts/make_samples.py
 ├── .github/workflows/    runs the tests on Linux and Windows
@@ -261,9 +263,26 @@ For a plain-language explanation, read the [project report](docs/Project_Report.
 python -m unittest discover -s tests -t .
 ```
 
-The 54 tests cover entity and relation extraction, numbers and rules, the main file loaders, the web API (including its security checks), and an end-to-end run over the sample documents (search, impact, report, redaction). GitHub Actions runs them on Linux and Windows.
+The 58 tests cover entity and relation extraction, the accuracy scorer, numbers and rules, the main file loaders, the web API (including its security checks), and an end-to-end run over the sample documents (search, impact, report, redaction). GitHub Actions runs them on Linux and Windows.
 
-The results come from a small synthetic document set, so they show the mechanisms work, not how accurate the tool is on real company documents. No precision or recall has been measured on real data.
+## Accuracy
+
+Measured on four documents written after the rules and labelled by hand before the tool was run on them
+(refunds, leave, change management, purchasing). Details, labelling rules and every error: [eval/](eval/RESULTS.md).
+
+| What | Precision | Recall | F1 |
+|---|---|---|---|
+| Entities (name and kind) | 79% | 75% | 77% |
+| Relations between entities | 92% | 63% | 75% |
+
+When it finds a relation it is usually right; it misses about a third of them. The misses have clear causes: role
+words outside its vocabulary ("HR Partner", "Budget Holder"), artifacts without a known head noun ("Purchase
+Requisition", "Leave Calendar"), and references like "the request" that need coreference. The set is small (35
+relations, 44 entities) and synthetic, so treat these as rough figures, not a measure on real company documents.
+
+```bash
+python eval/evaluate.py --write
+```
 
 ## Limitations
 
@@ -294,6 +313,7 @@ Nothing leaves your machine unless you opt in to the AI features. The index is a
 - [ ] Document version diffing
 - [ ] Responsibility matrix export (RACI)
 - [x] Web interface
+- [x] Held-out labelled evaluation set (synthetic documents)
 - [ ] Labelled evaluation set from real documents
 
 ## License

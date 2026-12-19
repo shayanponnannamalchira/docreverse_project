@@ -1,0 +1,19 @@
+HR-330 LEAVE REQUEST POLICY
+
+Owner: People Team
+
+1. Scope
+
+This policy covers annual leave and unpaid leave for all permanent staff.
+
+2. How to request leave
+
+An Employee submits a Leave Request in Workday at least ten working days before the first day of leave.
+The Team Lead approves or rejects the request within three working days.
+Requests longer than fifteen days are reviewed by the HR Partner.
+The HR Partner updates the leave balance in Workday.
+
+3. Responsibilities
+
+The People Team owns this policy and the Leave Calendar.
+Payroll uses the approved leave data from Workday to calculate pay.

@@ -1,0 +1,83 @@
+{
+  "_about": "Hand-labelled answers for the held-out documents in eval/heldout. Labelled from the text, before DocReverse was run on these files. See eval/README.md for the labelling rules. 'A|B' lists accepted names for the same thing.",
+  "documents": {
+    "PROC-410_Customer_Refund_Procedure.md": {
+      "entities": [
+        ["Support Agent", "role"], ["Refund Analyst", "role"], ["Finance Controller", "role"],
+        ["Chief Financial Officer", "role"], ["Customer", "role"],
+        ["Customer Operations", "team"],
+        ["Zendesk", "system"], ["Stripe", "system"], ["NetSuite", "system"],
+        ["Refund Request", "artifact"]
+      ],
+      "relations": [
+        ["Refund Analyst", "reviews", "Refund Request"],
+        ["Support Agent", "creates", "Refund Request"],
+        ["Support Agent", "uses", "Zendesk"],
+        ["Support Agent", "submits", "Refund Request"],
+        ["Support Agent", "sends_to", "Refund Analyst"],
+        ["Refund Analyst", "uses", "Stripe"],
+        ["Refund Analyst", "uses", "NetSuite"],
+        ["Support Agent", "sends_to", "Customer"],
+        ["Refund Request", "stored_in", "Zendesk"],
+        ["Finance Controller", "reports_to", "Chief Financial Officer"]
+      ]
+    },
+    "HR-330_Leave_Request_Policy.txt": {
+      "entities": [
+        ["Employee", "role"], ["Team Lead", "role"], ["HR Partner", "role"],
+        ["People Team", "team"], ["Payroll", "team"],
+        ["Workday", "system"],
+        ["Leave Request", "artifact"], ["Leave Calendar", "artifact"]
+      ],
+      "relations": [
+        ["Employee", "submits", "Leave Request"],
+        ["Employee", "uses", "Workday"],
+        ["Team Lead", "approves", "Leave Request"],
+        ["HR Partner", "reviews", "Leave Request"],
+        ["HR Partner", "uses", "Workday"],
+        ["People Team", "responsible_for", "Leave Calendar"],
+        ["Payroll", "uses", "Workday"]
+      ]
+    },
+    "IT-520_Change_Management.md": {
+      "entities": [
+        ["Change Requester", "role"], ["Release Manager", "role"], ["Platform Engineer", "role"],
+        ["On-Call Engineer", "role"], ["Head of Engineering", "role"],
+        ["Platform Engineering", "team"], ["Change Advisory Board", "team"],
+        ["ServiceNow", "system"], ["GitHub Actions", "system"], ["Jira", "system"],
+        ["Change Request", "artifact"], ["Release Calendar", "artifact"]
+      ],
+      "relations": [
+        ["Change Requester", "creates", "Change Request"],
+        ["Change Requester", "uses", "ServiceNow"],
+        ["Release Manager", "reviews", "Change Request"],
+        ["Platform Engineer", "uses", "GitHub Actions"],
+        ["Platform Engineer", "uses", "ServiceNow"],
+        ["Platform Engineer", "sends_to", "On-Call Engineer"],
+        ["Release Manager", "reports_to", "Head of Engineering"],
+        ["ServiceNow", "depends_on", "Jira"]
+      ]
+    },
+    "PUR-120_Purchase_Order_Process.md": {
+      "entities": [
+        ["Requester", "role"], ["Budget Holder", "role"], ["Procurement Officer", "role"], ["Supplier", "role"],
+        ["Procurement", "team"], ["Accounts Payable", "team"], ["Legal Team|Legal", "team"],
+        ["Coupa", "system"], ["SAP", "system"],
+        ["Purchase Requisition", "artifact"], ["Approved Supplier List", "artifact"], ["Purchase Order", "artifact"],
+        ["Invoice", "artifact"], ["Goods Receipt", "artifact"]
+      ],
+      "relations": [
+        ["Requester", "creates", "Purchase Requisition"],
+        ["Requester", "uses", "Coupa"],
+        ["Budget Holder", "approves", "Purchase Requisition"],
+        ["Procurement Officer", "creates", "Purchase Order"],
+        ["Procurement Officer", "uses", "Coupa"],
+        ["Supplier", "submits", "Invoice"],
+        ["Supplier", "sends_to", "Accounts Payable"],
+        ["Accounts Payable", "uses", "SAP"],
+        ["Legal Team|Legal", "reviews", "Purchase Order"],
+        ["Coupa", "depends_on", "SAP"]
+      ]
+    }
+  }
+}
