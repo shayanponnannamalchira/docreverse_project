@@ -1,0 +1,24 @@
+FIN-560 MONTH-END CLOSE
+
+Owner: Financial Controller
+
+1. Timetable
+
+The books close on the third working day of each month.
+
+2. Tasks
+
+- Accounts Receivable posts incoming payments in Oracle by noon on day one.
+- Accounts Payable accrues unpaid invoices.
+- The Payroll Specialist uploads the Payroll Journal to Oracle.
+- The Treasury Analyst reconciles the bank accounts using Kyriba and sends the Bank Reconciliation to the Financial Controller.
+- The Financial Controller reviews the Bank Reconciliation and the Trial Balance.
+- The Group Accountant prepares the Management Accounts in Excel.
+
+3. Sign-off
+
+The Management Accounts are reviewed by the Financial Controller and signed off by the Finance Director.
+The Finance Director presents them to the Executive Board.
+Late journals must not be posted without approval from the Financial Controller.
+Oracle relies on Kyriba for daily exchange rates.
+The Financial Controller reports to the Finance Director.

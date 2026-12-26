@@ -65,8 +65,9 @@ def match(pred: Iterable[Tuple], gold: List[Tuple]) -> Tuple[int, List[Tuple], L
     return tp, extra, missed
 
 
-def evaluate(folder: Path = HERE / "heldout", gold_path: Path = HERE / "gold.json") -> dict:
-    gold = json.loads(gold_path.read_text(encoding="utf-8"))["documents"]
+def evaluate(name: str = "heldout") -> dict:
+    folder = HERE / name
+    gold = json.loads((folder / "gold.json").read_text(encoding="utf-8"))["documents"]
     totals = {"entities": [0, 0, 0], "entities_name_only": [0, 0, 0], "relations": [0, 0, 0]}
     per_doc, errors = {}, {}
     for fname, g in gold.items():

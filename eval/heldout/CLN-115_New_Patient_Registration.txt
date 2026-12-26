@@ -1,0 +1,21 @@
+CLN-115 NEW PATIENT REGISTRATION
+
+Owner: Front Office
+
+1. Before the visit
+
+The Receptionist emails the Registration Form to the patient two days before the appointment.
+The patient completes the form online and returns it to the Receptionist.
+
+2. On arrival
+
+The Receptionist checks the patient's insurance card and enters the details in Epic.
+If the form is missing, the Receptionist contacts the Practice Manager.
+The Triage Nurse records allergies and current medication in Epic, then prepares the Intake Summary for the Physician.
+
+3. After the visit
+
+The Physician writes the Referral Letter and sends it to the Specialist Clinic.
+Referral Letters are kept in DocuWare.
+The Billing Team raises the invoice in Kareo. The Practice Manager reviews unpaid invoices every month.
+The Practice Manager is responsible for the Consent Form and the Registration Form.
