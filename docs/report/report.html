@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DocReverse project report</title>
+<meta name="author" content="Shayan Ponnanna Malchira">
+<style>
+/* Paper and ink stay quiet. Colour only ever means one thing: the kind of name it marks, as in the app itself. */
+:root {
+  --ink: #15232c; --soft: #546672; --line: #cfd9df; --paper: #ffffff; --mist: #e6eef2;
+  --role: #136f8a; --team: #3d8f5f; --system: #b85e08; --artifact: #5f6f79; --process: #7a4fa3;
+  --role-t: #d3e9ef; --team-t: #d8eedf; --system-t: #fbe3c8; --artifact-t: #e2e8eb;
+  --read: "Sitka Text", "Sitka", Constantia, Charter, Georgia, serif;
+  --mark: Bahnschrift, "DIN Alternate", "Barlow", "Segoe UI", sans-serif;
+}
+@page { size: 210mm 297mm; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { background: #8b979e; color: var(--ink); font: 10.4pt/1.52 var(--read); font-variant-ligatures: none; }
+.page { position: relative; width: 210mm; height: 297mm; overflow: hidden; background: var(--paper); break-after: page; margin: 0 auto; padding: 24mm 20mm 20mm 62mm; }
+.page:last-child { break-after: auto; }
+@media screen { .page { margin: 8mm auto; } }
+
+/* the left margin is for reader's notes, set beside what they are about */
+.note { position: absolute; left: 20mm; width: 34mm; font: 8.6pt/1.42 var(--mark); color: var(--soft); }
+.has-note { position: relative; }
+.has-note > .note { left: -42mm; top: .2em; }
+.wide { margin-left: -42mm; }
+
+h2 { font: 400 25pt/1.12 "Sitka Heading", var(--read); letter-spacing: -.012em; margin-left: -42mm; margin-bottom: 7mm; max-width: 150mm; text-wrap: balance; }
+h3 { font: 700 11.6pt/1.3 var(--read); margin: 6mm 0 1.4mm; }
+p + p { margin-top: 2.6mm; }
+p, li { max-width: 122mm; text-wrap: pretty; }
+strong { font-weight: 700; }
+code { font: 9pt/1.4 Consolas, "Cascadia Mono", monospace; }
+.folio { position: absolute; left: 20mm; right: 20mm; bottom: 10mm; display: flex; justify-content: space-between; font: 8.4pt/1 var(--mark); color: var(--soft); }
+
+/* a sentence as DocReverse reads it: names marked by kind, relations drawn over the line */
+.parse { position: relative; }
+.parse svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.parse path { fill: none; stroke: var(--ink); stroke-width: 1.3; }
+.parse .tip { fill: var(--ink); stroke: none; }
+.parse text { font-family: var(--mark); fill: var(--ink); text-anchor: middle; }
+.n { padding: .02em .14em .06em; border-radius: .12em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.role { background: var(--role-t); } .team { background: var(--team-t); } .system { background: var(--system-t); } .artifact { background: var(--artifact-t); }
+
+/* cover */
+.cover { background: var(--mist); padding: 20mm; display: flex; flex-direction: column; }
+.cover .name { font: 600 13pt/1.3 var(--mark); }
+.cover .what { font: 400 13pt/1.3 var(--mark); color: var(--soft); }
+.cover .parse { margin-top: 52mm; white-space: nowrap; font: 400 32pt/2.5 "Sitka Banner", "Sitka Display", var(--read); letter-spacing: -.02em; }
+.cover .parse text { font-size: 12.5pt; }
+.key { display: flex; gap: 3mm; margin-top: 8mm; font: 10pt/1 var(--mark); }
+.key span { padding: 1.3mm 2mm; }
+.cover .role { background: #b9dde8; } .cover .artifact { background: #ffffff; } .cover .system { background: #fad3a3; }
+.cover .foot { margin-top: auto; display: grid; grid-template-columns: 104mm 1fr; gap: 14mm; align-items: end; }
+.cover .foot p { font-size: 11.6pt; line-height: 1.5; }
+.cover .by { font: 9.6pt/1.5 var(--mark); }
+
+/* two documents that disagree */
+.slips { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; margin: 6mm 0 3mm -42mm; }
+.slip { background: var(--mist); padding: 6mm 6.5mm 6.5mm; }
+.slip b { display: block; font: 600 9pt/1.3 var(--mark); color: var(--soft); margin-bottom: 2.4mm; }
+.slip p { font-size: 12.4pt; line-height: 1.5; }
+.slip em { font-style: normal; border-bottom: .7mm solid var(--system); }
+
+table { border-collapse: collapse; width: calc(100% + 42mm); margin: 4mm 0 0 -42mm; font: 9.6pt/1.42 var(--mark); }
+th { font-weight: 600; text-align: left; color: var(--soft); padding: 0 5mm 1.8mm 0; }
+td { padding: 2mm 5mm 2mm 0; border-top: .2mm solid var(--line); vertical-align: top; }
+td:last-child, th:last-child { padding-right: 0; }
+td:first-child { width: 47%; }
+.lead td:first-child { width: 42mm; font-weight: 600; }
+
+/* pipeline: a real sequence, so it is numbered */
+ol.steps { list-style: none; counter-reset: s; }
+ol.steps li { position: relative; padding: 0 0 4mm; counter-increment: s; }
+ol.steps li::before { content: counter(s); position: absolute; left: -42mm; top: -1.6mm; font: 400 22pt/1 "Sitka Heading", var(--read); color: var(--soft); }
+ol.steps b { position: absolute; left: -32mm; width: 28mm; font: 600 10.4pt/1.52 var(--mark); }
+
+.small { font-size: 13.8pt; line-height: 1.6; margin-left: -42mm; padding-top: 14mm; white-space: nowrap; }
+.small text { font-size: 9.6pt; }
+
+/* accuracy */
+.chart { margin: 2mm 0 0 -42mm; width: 170mm; display: block; }
+.chart text { font-family: var(--mark); }
+
+figure { margin: 0 0 0 -42mm; }
+figure img { display: block; width: 170mm; border: .2mm solid var(--line); }
+figcaption { font: 8.8pt/1.42 var(--mark); color: var(--soft); margin: 2mm 0 6mm; }
+pre { font: 9pt/1.6 Consolas, "Cascadia Mono", monospace; background: var(--mist); padding: 4mm 5mm; margin: 3mm 0 0 -42mm; }
+ul { padding-left: 4.4mm; } li + li { margin-top: 1.4mm; } ul li::marker { color: var(--soft); }
+</style>
+</head>
+<body>
+
+<section class="page cover">
+  <div class="name">DocReverse</div>
+  <div class="what">Project report, version 1.3</div>
+  <div class="parse" data-lift="46" data-links="e>r:creates e>c:uses">
+    <span class="n role" id="e">Employee</span> creates the <span class="n artifact" id="r">Expense Report</span><br>in <span class="n system" id="c">Concur</span> and attaches all receipts.
+  </div>
+  <div class="key"><span class="n role">Person</span><span class="n artifact">Document</span><span class="n system">System</span></div>
+  <div class="foot">
+    <p>Companies write down how they work in policies, procedures and spreadsheets that nobody reads together. DocReverse reads them all, sentence by sentence as above, and rebuilds the whole: who does what, in which system, in what order, and where the documents contradict each other.</p>
+    <div class="by">Shayan Ponnanna Malchira<br>26 December 2026<br>github.com/shayanponnannamalchira/<br>docreverse_project</div>
+  </div>
+</section>
+
+<section class="page">
+  <h2>Two documents, one claim, two deadlines</h2>
+  <p>The sample company in this project has an expense policy and an expense procedure. Each reads well on its own. Together they leave a manager unable to say when a claim is late.</p>
+  <div class="slips">
+    <div class="slip"><b>FIN-101 Expense Policy</b><p>Managers must approve or reject a submitted claim within <em>3 business days</em>.</p></div>
+    <div class="slip"><b>FIN-102 Expense Reimbursement SOP</b><p>Line Manager reviews the claim and approves it within <em>5 business days</em>.</p></div>
+  </div>
+  <p>Search does not find this, because search finds words and the problem lies between two sentences. DocReverse reports the pair, quotes both, and leaves the decision to a person.</p>
+
+  <h3>What it found in nine sample documents</h3>
+  <p>The sample was written with problems planted in it. All of them were reported.</p>
+  <table>
+    <tr><th>In the documents</th><th>Reported as</th></tr>
+    <tr><td>3 business days in one file, 5 in another</td><td>Conflicting numbers, with both sentences</td></tr>
+    <tr><td>A reference to HR-204, which is not there</td><td>Broken reference</td></tr>
+    <tr><td>A cited Contractor Management Policy that is not there</td><td>Missing document</td></tr>
+    <tr><td>Three documents not reviewed for over a year</td><td>Stale documents, with their age in days</td></tr>
+    <tr><td>Okta, SAP and ServiceNow used but never described</td><td>Undocumented systems</td></tr>
+  </table>
+  <h3 class="has-note"><span class="note">Counts from running version 1.3 on the sample folder.</span>What it rebuilt</h3>
+  <p>From the same nine files, in seven formats, it recovered 6 processes with their steps and owners, 50 relations and 11 rules, and joined them into a graph of 78 points and 99 connections. Asked what depends on SAP, the graph answers with three groups of people and two processes: expense reimbursement and vendor onboarding.</p>
+  <div class="folio"><span>DocReverse project report</span><span>2</span></div>
+</section>
+
+<section class="page">
+  <h2>From a folder of files to a map of the company</h2>
+  <ol class="steps">
+    <li><b>Read</b>Each of 11 file types is turned into the same simple blocks: headings, paragraphs, list items, table rows, formulas, comments. Word, Excel and PowerPoint files are unpacked and read directly, without extra packages.</li>
+    <li><b>Structure</b>Blocks are grouped under their headings. The title, the document code, the owner and the review date are picked out.</li>
+    <li><b>Extract</b>Each sentence is marked up: people, teams, systems and documents, and the relations between them. Rules, deadlines, amounts and references are collected too.</li>
+    <li><b>Processes</b>Numbered steps, or wording such as first, then and finally, become a process. An owner that is only a guess is marked as one.</li>
+    <li><b>Store</b>Everything goes into one SQLite file with full-text search. Unchanged files are skipped next time.</li>
+    <li><b>Analyse</b>Relations from all files are joined into one graph, which answers what depends on what, who is responsible, and what is missing.</li>
+  </ol>
+
+  <h3 class="wide">How a sentence is read</h3>
+  <div class="parse small" data-lift="21" data-links="lm>cl:reviews lm>it:approves">
+    <span class="n role" id="lm">Line Manager</span> reviews <span class="n artifact" id="cl">the claim</span> and approves <span class="n artifact" id="it">it</span> within 5 business days.
+  </div>
+  <p class="has-note" style="margin-top:4mm"><span class="note">“The claim” is the Expense Claim named earlier in the document.</span>Verbs carry the meaning. The program finds each verb it knows, then works out who acts and on what. “Approves” has no subject of its own, so it takes the Line Manager from the first half. “It” is traced back to the claim. A passive sentence is turned around, and a negated one (“must not be approved by”) yields nothing.</p>
+  <p>Names are learned from use. No word list contains “Budget Holder”, but whoever approves something is a person, and what follows “deployed using” is a tool. One clear sentence is enough to recognise that name in the rest of the document.</p>
+  <div class="folio"><span>DocReverse project report</span><span>3</span></div>
+</section>
+
+<section class="page">
+  <h2>Nearly three times the relations found, and fewer wrong ones</h2>
+  <p>The first version compared the words between two neighbouring names. On new documents it missed most relations. The extraction engine was rewritten around verbs, and measured again on the same documents.</p>
+  <svg class="chart" viewBox="0 0 680 262" role="img" aria-label="Relations found: 28 percent before, 81 percent after. Relations correct: 76 percent before, 94 percent after.">
+    <g id="bars"></g>
+  </svg>
+  <table>
+    <tr><th>On the held-out documents</th><th>Before</th><th>After</th></tr>
+    <tr><td>Relations found, of 79 labelled (recall)</td><td>22, or 28%</td><td>64, or 81%</td></tr>
+    <tr><td>Relations reported that were right (precision)</td><td>22 of 29, or 76%</td><td>64 of 68, or 94%</td></tr>
+    <tr><td>Both combined (F1)</td><td>41%</td><td>87%</td></tr>
+    <tr><td>Names and their kinds (F1)</td><td>73%</td><td>94%</td></tr>
+  </table>
+
+  <h3 class="has-note"><span class="note">The order of work can be checked in the Git history.</span>How it was measured</h3>
+  <p>Six documents from other fields (a warehouse, a clinic, a data breach, hiring, month-end closing, field service) were written and labelled before the engine was changed. Only their total scores were looked at until the new engine was finished. The errors that remain are published and deliberately left unfixed, because fixing them would turn the test into training material. Version 1.3 changed how files are read, and the scores stayed the same.</p>
+  <h3>What these figures do not show</h3>
+  <p>The documents are synthetic, short and clean, and come from the same author as the rules. Real company documents are longer and messier, and results on them will be lower. Measuring that is the most important next step.</p>
+  <div class="folio"><span>DocReverse project report</span><span>4</span></div>
+</section>
+
+<section class="page">
+  <h2>Everything in a browser, nothing on the internet</h2>
+  <figure><img src="overview.png" alt="Overview page with counts, problems and their evidence">
+  <figcaption>Overview. Problems come first, each with the sentences that prove it.</figcaption></figure>
+  <figure><img src="raci.png" alt="Responsibility matrix with roles as rows and processes as columns">
+  <figcaption>Responsibilities. Who carries out steps (R), owns the process (A), approves or reviews (C) and is told (I), worked out from the text.</figcaption></figure>
+  <div class="folio"><span>DocReverse project report</span><span>5</span></div>
+</section>
+
+<section class="page">
+  <h2>Decisions, and what testing changed</h2>
+  <table class="lead" style="margin-top:0">
+    <tr><th>Decision</th><th>Reason</th></tr>
+    <tr><td>Rules before AI</td><td>The same input gives the same answer, every answer points to a sentence, and no text leaves the computer. An AI layer can be switched on; it is marked as such, and sensitive data is replaced first as far as it can be recognised.</td></tr>
+    <tr><td>No extra packages</td><td>It runs on restricted company machines. The price is maintaining small readers for Office files.</td></tr>
+    <tr><td>Impact stops at people</td><td>If SAP fails, the accountant is affected, but not everything else the accountant does.</td></tr>
+    <tr><td>Local web server only</td><td>It accepts connections from the same computer, checks the host name, and requires a header that other websites cannot send.</td></tr>
+  </table>
+
+  <h3 class="has-note"><span class="note">Each fault now has a test that fails if it returns.</span>Faults found with untidy files</h3>
+  <p>Clean samples hid several faults. Files written the way people really write them brought these out, and version 1.3 fixes them.</p>
+  <table>
+    <tr><th>Fault</th><th>Now</th></tr>
+    <tr><td>Section titles numbered 1, 2, 3 were reported as a process</td><td>Recognised as headings</td></tr>
+    <tr><td>Bold text and links in Markdown hid the names inside them</td><td>Markup is removed before reading</td></tr>
+    <tr><td>A step wrapped onto a second line lost its ending</td><td>Joined until the sentence ends</td></tr>
+    <tr><td>Files saved as UTF-16 or Windows-1252 turned into noise</td><td>Encoding is detected</td></tr>
+    <tr><td>Slides were read in the order they were made</td><td>Read in the order they are shown</td></tr>
+    <tr><td>Responsibility tables gave no relations</td><td>Read across the row</td></tr>
+    <tr><td>Numbers beyond the first 800 of a kind were never compared</td><td>All are compared, using an index</td></tr>
+  </table>
+  <h3>Testing</h3>
+  <p>@TESTS@ automated tests cover extraction, every file reader, every command, the web interface and its security checks. GitHub runs them on Linux and Windows, with a style check, a minimum for test coverage, and a check that the published accuracy matches the code. Reading and indexing 500 short documents takes about 7 seconds on a laptop.</p>
+  <div class="folio"><span>DocReverse project report</span><span>6</span></div>
+</section>
+
+<section class="page">
+  <h2>Try it, and know its limits</h2>
+  <p>It needs Python 3.10 or newer. PDF files also need the <code>pypdf</code> package or the <code>pdftotext</code> program.</p>
+<pre>python -m docreverse serve                     opens the web interface
+python -m docreverse ingest sample_docs        reads a folder
+python -m docreverse gaps                      lists problems with evidence
+python -m docreverse impact SAP                shows what depends on SAP
+python -m docreverse raci                      prints the responsibility matrix
+python -m docreverse compare old/ new/         shows what changed between versions</pre>
+
+  <h3>Where the code is</h3>
+  <table class="lead" style="margin-top:1mm">
+    <tr><td>ingest/</td><td>One reader for each family of file types</td></tr>
+    <tr><td>structure.py</td><td>Sections, title, code, type and owner</td></tr>
+    <tr><td>extract/</td><td>Names, relations, processes, rules, numbers and references</td></tr>
+    <tr><td>store.py, graph.py</td><td>The SQLite index and the knowledge graph</td></tr>
+    <tr><td>analyze.py, raci.py, compare.py</td><td>Problems, responsibilities and differences between versions</td></tr>
+    <tr><td>cli.py, server.py, web/</td><td>The commands and the web interface</td></tr>
+    <tr><td>eval/</td><td>Labelled documents and the accuracy script</td></tr>
+  </table>
+
+  <h3>Limits</h3>
+  <ul>
+    <li>It matches patterns and does not understand meaning. Some relations are missed and some are wrong, which is why the evidence is always shown.</li>
+    <li>Everyday words for people, such as “the patient” or “the carrier”, need a small vocabulary file.</li>
+    <li>Conflicts worded very differently are missed, and similar sentences can raise a false alarm.</li>
+    <li>English only. Scanned pages need text recognition first.</li>
+    <li>Documents say what should happen, not what people do.</li>
+  </ul>
+  <h3>Next</h3>
+  <p>Label a set of real documents and measure on them. After that: text recognition for scans, formulas in spreadsheets as part of the graph, and search by meaning.</p>
+  <div class="folio"><span>DocReverse project report</span><span>7</span></div>
+</section>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const make = (parent, tag, attrs, text) => {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text) el.textContent = text;
+  parent.append(el);
+  return el;
+};
+/* relations: up from the first name, over, and down onto the second */
+function drawLinks() {
+  for (const box of document.querySelectorAll(".parse")) {
+    const svg = make(box, "svg", {}), o = box.getBoundingClientRect(), lift = +box.dataset.lift;
+    box.dataset.links.split(" ").forEach((link, i) => {
+      const [, from, to, verb] = link.match(/(\w+)>(\w+):(\w+)/);
+      const a = document.getElementById(from).getClientRects()[0], b = document.getElementById(to).getClientRects()[0];
+      const big = lift > 30, x2 = b.left - o.left + b.width / 2;
+      let x1 = a.left - o.left + Math.min(a.width * (.38 + i * .3), a.width - 6);
+      if (Math.abs(x1 - x2) < 24) x1 = x2;             // nearly above each other: draw it straight
+      const y1 = a.top - o.top - 1, y2 = b.top - o.top - 2, sameLine = Math.abs(a.top - b.top) < 4;
+      const top = Math.min(y1, sameLine ? y2 : y1) - lift * (sameLine ? 1 - i * .0 + i * .75 : .55), r = 7;
+      const dir = x2 > x1 ? 1 : -1;
+      let d, tx, ty;
+      if (sameLine) {
+        d = `M${x1} ${y1}V${top + r}q0 ${-r} ${r * dir} ${-r}H${x2 - r * dir}q${r * dir} 0 ${r * dir} ${r}V${y2 - 5}`;
+        tx = (x1 + x2) / 2; ty = top;
+      } else {                                         // the target is on a later line: run between the lines
+        const mid = y2 - lift * .55, low = a.bottom - o.top + 1;
+        d = `M${x1} ${low}V${mid - r}q0 ${r} ${r * dir} ${r}H${x2 - r * dir}q${r * dir} 0 ${r * dir} ${r}V${y2 - 5}`;
+        if (x1 === x2) d = `M${x1} ${low}V${y2 - 5}`;
+        tx = (x1 + x2) / 2; ty = mid;
+      }
+      make(svg, "path", { d });
+      make(svg, "path", { class: "tip", d: `M${x2 - 4} ${y2 - 7}h8l-4 7z` });
+      const t = make(svg, "text", { x: tx, y: ty + (big ? 5 : 4) }, verb), w = t.getComputedTextLength() + 12;
+      const bg = getComputedStyle(box.closest(".page")).backgroundColor;
+      svg.insertBefore(make(svg, "rect", { x: tx - w / 2, y: ty - 9, width: w, height: 18, fill: bg }), t);
+    });
+  }
+}
+function drawBars() {
+  const g = document.getElementById("bars"), W = 440, X = 170;
+  [["Relations found", 28, 81], ["Relations correct", 76, 94]].forEach(([name, before, after], i) => {
+    const y = 18 + i * 122;
+    make(g, "text", { x: 0, y: y + 20, "font-size": 15, "font-weight": 600, fill: "#15232c" }, name);
+    [[before, "#b9c6cd", "before"], [after, "#136f8a", "after"]].forEach(([v, fill, when], k) => {
+      const yy = y + k * 40;
+      make(g, "rect", { x: X, y: yy, width: W, height: 32, fill: "#eef3f5" });
+      make(g, "rect", { x: X, y: yy, width: W * v / 100, height: 32, fill });
+      make(g, "text", { x: X + 10, y: yy + 21, "font-size": 13, fill: k ? "#fff" : "#15232c" }, when);
+      make(g, "text", { x: X + W + 14, y: yy + 23, "font-size": 19, fill: "#15232c" }, v + "%");
+    });
+  });
+}
+document.fonts.ready.then(() => {
+  drawLinks();
+  drawBars();
+  const over = [...document.querySelectorAll(".page")].map((p, i) => {
+    const foot = p.querySelector(".folio"), limit = (foot ? foot.getBoundingClientRect().top : p.getBoundingClientRect().bottom) - 12;
+    const last = Math.max(...[...p.children].filter((c) => c !== foot).map((c) => c.getBoundingClientRect().bottom));
+    return last > limit ? `page ${i + 1} is ${Math.round(last - limit)}px too long` : "";
+  }).filter(Boolean);
+  document.documentElement.dataset.check = over.join("; ") || "ok";
+});
+</script>
+</body>
+</html>

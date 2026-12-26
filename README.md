@@ -14,9 +14,9 @@ DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages 
 | | |
 |---|---|
 | **Accuracy** | 94% precision, 81% recall on relations in six held-out synthetic documents, up from 76% / 28% before the engine was rewritten. [How it was measured](#accuracy) |
-| **Speed** | 500 short documents read and indexed in about 6 seconds on a laptop |
+| **Speed** | 500 short documents read and indexed in about 7 seconds on a laptop |
 | **Dependencies** | None. Python standard library only: own parsers for Word, Excel and PowerPoint, own graph, own web server |
-| **Quality** | 85 tests, lint and coverage checks, on Linux and Windows |
+| **Quality** | 103 tests, lint and coverage checks, on Linux and Windows |
 
 - **Finds problems, with proof:** contradicting deadlines, processes without an owner, references to missing documents. Every finding quotes the sentence it came from.
 - **Knowledge graph:** ask what breaks if SAP goes down, or who depends on the Line Manager.
@@ -288,14 +288,14 @@ docreverse_project/
 │   ├── ingest/           text, html, office (docx/pptx/xlsx), other (csv/pdf/eml)
 │   └── extract/          entities, context, relations, processes, rules, facts
 ├── eval/                 labelled documents and the accuracy script
-├── tests/                85 tests and Office-file builders
+├── tests/                103 tests and Office-file builders
 ├── sample_docs/          fictional company documents with planted problems
 ├── scripts/make_samples.py
 ├── .github/workflows/    runs the tests on Linux and Windows, lint and coverage
 └── docs/                 design guide, project report, example output, screenshots
 ```
 
-For a plain-language explanation, read the [project report](docs/Project_Report.pdf) (written for version 1.1). A detailed walk-through of every module is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md).
+For a plain-language explanation, read the [project report](docs/Project_Report.pdf) (source in `docs/report/`, printed by `scripts/build_report.py`). A detailed walk-through of every module is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md).
 
 ## Testing
 
@@ -303,7 +303,7 @@ For a plain-language explanation, read the [project report](docs/Project_Report.
 python -m unittest discover -s tests -t .
 ```
 
-The 85 tests cover extraction, the file loaders, every command, the web API (including its security checks), the accuracy scorer and end-to-end runs over the sample documents. GitHub Actions runs them on Linux and Windows, plus lint (`ruff`), a coverage floor, and a check that the published accuracy figures match the code.
+The 103 tests cover extraction, the file loaders, every command, the web API (including its security checks), the accuracy scorer and end-to-end runs over the sample documents. GitHub Actions runs them on Linux and Windows, plus lint (`ruff`), a coverage floor, and a check that the published accuracy figures match the code.
 
 ## Accuracy
 
