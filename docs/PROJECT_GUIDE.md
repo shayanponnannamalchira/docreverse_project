@@ -146,7 +146,7 @@ including when the CLI changes it (SQLite's `PRAGMA data_version`). The server b
 so markup inside a document is shown, never executed. Files added in the browser are copied to `uploads/` next to the index.
 
 ### 4.5c Streamlit app (`streamlit_app.py`)
-A second interface for hosting a public demo. It reuses `App` from `server.py`, so both interfaces show the same results, but
+A second interface for hosting a public demo, live at https://docreverseproject.streamlit.app/. It reuses `App` from `server.py`, so both interfaces show the same results, but
 gives every visitor an own `App` with an own temporary folder: nothing is shared between visitors. The LLM client is removed,
 because a public page must not spend the owner's key or pass visitors' files on. `esc()` escapes all document text, since
 Streamlit renders Markdown: without it, `$5 or $6` becomes a formula and an image link in a document would be fetched.

@@ -2,6 +2,8 @@
 
 **Reverse-engineer company documents into a queryable model of how the organisation actually works.**
 
+**[Try the live demo](https://docreverseproject.streamlit.app/)** with a made-up company. Nothing to install, no account needed. If it is asleep, wake it with the button and wait a moment.
+
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Dependencies](https://img.shields.io/badge/core%20dependencies-none-brightgreen)
 [![tests](https://github.com/shayanponnannamalchira/docreverse_project/actions/workflows/tests.yml/badge.svg)](https://github.com/shayanponnannamalchira/docreverse_project/actions/workflows/tests.yml)
@@ -170,14 +172,14 @@ It has light and dark themes, works on narrow screens and by keyboard, and loads
 
 ## Streamlit app
 
-The same engine as a [Streamlit](https://streamlit.io) app, meant for putting online so that people can try it without installing anything. It opens with the sample company and lets each visitor add their own files.
+The same engine as a [Streamlit](https://streamlit.io) app, running at **[docreverseproject.streamlit.app](https://docreverseproject.streamlit.app/)** so that people can try it without installing anything. It opens with the sample company and lets each visitor add their own files.
 
 ```bash
 pip install -r requirements.txt
 streamlit run streamlit_app.py --server.address 127.0.0.1
 ```
 
-To host it, sign in to [Streamlit Community Cloud](https://share.streamlit.io), choose **Create app**, and select this repository, the branch `main` and the file `streamlit_app.py`.
+To host your own copy, sign in to [Streamlit Community Cloud](https://share.streamlit.io), choose **Create app**, and select your fork, the branch `main` and the file `streamlit_app.py`.
 
 Every visitor has a separate index in a temporary folder that is deleted after the visit. The AI layer is always off there, even if an API key is set. For real company documents use `python -m docreverse serve` on your own machine.
 
