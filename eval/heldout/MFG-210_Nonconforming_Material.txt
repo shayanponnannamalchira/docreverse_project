@@ -1,0 +1,35 @@
+MFG-210 CONTROL OF NONCONFORMING MATERIAL
+
+Owner: Quality Manager
+Last reviewed: 2026-03-02
+
+1. PURPOSE
+
+This procedure explains how material that does not meet specification is
+identified, held and dispositioned at the Leeds plant.
+
+2. PROCEDURE
+
+2.1 Any Machine Operator who suspects a defect stops the line, tags the part
+and fills in a Defect Tag.
+
+2.2 The Cell Leader raises a Nonconformance Report in ETQ before the end of
+the shift. Where the defect came from a supplier, the Cell Leader also copies
+the report to the Supplier Quality Engineer.
+
+2.3 Within two working days the Material Review Board, chaired by the Quality
+Manager, meets to decide whether the material is scrapped, reworked or used
+as is. The Nonconformance Report is then signed by the Quality Manager.
+
+2.4 Rework is carried out against a Rework Instruction issued by the
+Manufacturing Engineer. Reworked parts are re-inspected by the Quality
+Technician, who records the result in ETQ.
+
+2.5 The Stores Controller keeps scrapped material in the quarantine cage and
+adjusts the stock balance in Infor.
+
+3. REPORTING
+
+ETQ passes closed reports to Infor every night. Each month the Quality
+Manager presents a Scrap Summary to the Plant Director.
+The Quality Technician reports to the Quality Manager.

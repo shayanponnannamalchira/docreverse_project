@@ -1,0 +1,12 @@
+Release planning meeting - minutes
+Chair: Release Manager
+
+Actions and decisions
+
+* The Release Manager will publish the Release Calendar in Confluence by Friday.
+* It was agreed that the QA Lead, not the Release Manager, signs off the Test Report from now on.
+* Product Owners are to submit Release Notes to the Technical Writer at least three days before go-live. The Technical Writer edits them and publishes them in Confluence.
+* The Site Reliability Engineer deploys with Argo CD. Argo CD pulls its configuration from GitLab.
+* Rollbacks: the decision is taken by the Release Manager; the Site Reliability Engineer carries them out and files a Rollback Report.
+* Support Team asked for earlier notice. The Release Manager will email the Release Calendar to the Support Team every Monday.
+* The Security Champion raised that penetration tests are missing. She will prepare a Test Plan and have it approved by the QA Lead.

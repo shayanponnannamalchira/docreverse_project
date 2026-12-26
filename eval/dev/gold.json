@@ -78,6 +78,154 @@
         ["Legal Team|Legal", "reviews", "Purchase Order"],
         ["Coupa", "depends_on", "SAP"]
       ]
+    },
+    "LOG-240_Warehouse_Returns.md": {
+      "entities": [
+        ["Distribution Centre", "team"], ["Returns Desk", "team"], ["Claims Team", "team"],
+        ["Carrier", "role"], ["Warehouse Operative", "role"], ["Quality Inspector", "role"], ["Shift Supervisor", "role"],
+        ["Manhattan", "system"], ["Salesforce", "system"], ["NetSuite", "system"],
+        ["Return Label", "artifact"], ["Return Record", "artifact"], ["Inspection Checklist", "artifact"],
+        ["Damage Claim", "artifact"], ["Daily Returns Report", "artifact"]
+      ],
+      "relations": [
+        ["Carrier", "sends_to", "Returns Desk"],
+        ["Warehouse Operative", "creates", "Return Record"],
+        ["Warehouse Operative", "uses", "Manhattan"],
+        ["Quality Inspector", "creates", "Inspection Checklist"],
+        ["Claims Team", "creates", "Damage Claim"],
+        ["Claims Team", "sends_to", "Carrier"],
+        ["Claims Team", "uses", "Salesforce"],
+        ["Shift Supervisor", "approves", "Daily Returns Report"],
+        ["Warehouse Operative", "reports_to", "Shift Supervisor"],
+        ["Manhattan", "sends_to", "NetSuite"]
+      ]
+    },
+    "CLN-115_New_Patient_Registration.txt": {
+      "entities": [
+        ["Front Office", "team"], ["Specialist Clinic", "team"], ["Billing Team", "team"],
+        ["Receptionist", "role"], ["Patient", "role"], ["Practice Manager", "role"], ["Triage Nurse", "role"], ["Physician", "role"],
+        ["Epic", "system"], ["DocuWare", "system"], ["Kareo", "system"],
+        ["Registration Form", "artifact"], ["Intake Summary", "artifact"], ["Referral Letter", "artifact"],
+        ["Invoice", "artifact"], ["Consent Form", "artifact"]
+      ],
+      "relations": [
+        ["Receptionist", "submits", "Registration Form"],
+        ["Receptionist", "sends_to", "Patient"],
+        ["Patient", "creates", "Registration Form"],
+        ["Patient", "submits", "Registration Form"],
+        ["Patient", "sends_to", "Receptionist"],
+        ["Receptionist", "uses", "Epic"],
+        ["Receptionist", "sends_to", "Practice Manager"],
+        ["Triage Nurse", "uses", "Epic"],
+        ["Triage Nurse", "creates", "Intake Summary"],
+        ["Physician", "creates", "Referral Letter"],
+        ["Physician", "submits", "Referral Letter"],
+        ["Physician", "sends_to", "Specialist Clinic"],
+        ["Referral Letter", "stored_in", "DocuWare"],
+        ["Billing Team", "creates", "Invoice"],
+        ["Billing Team", "uses", "Kareo"],
+        ["Practice Manager", "reviews", "Invoice"],
+        ["Practice Manager", "responsible_for", "Consent Form"],
+        ["Practice Manager", "responsible_for", "Registration Form"]
+      ]
+    },
+    "LEG-075_Personal_Data_Breach.md": {
+      "entities": [
+        ["Privacy Office", "team"], ["Security Operations Centre", "team"],
+        ["Staff", "role"], ["Data Protection Officer", "role"], ["General Counsel", "role"], ["Regulator", "role"],
+        ["Communications Lead", "role"], ["Customer", "role"], ["Chief Executive Officer", "role"],
+        ["SharePoint", "system"], ["OneTrust", "system"], ["Splunk", "system"],
+        ["Breach Report Form", "artifact"], ["Risk Assessment", "artifact"], ["Breach Notice", "artifact"], ["Breach Register", "artifact"]
+      ],
+      "relations": [
+        ["Staff", "uses", "SharePoint"],
+        ["Data Protection Officer", "uses", "OneTrust"],
+        ["Security Operations Centre", "uses", "Splunk"],
+        ["Data Protection Officer", "reviews", "Risk Assessment"],
+        ["General Counsel", "reviews", "Risk Assessment"],
+        ["Data Protection Officer", "sends_to", "Regulator"],
+        ["Privacy Office", "creates", "Breach Notice"],
+        ["General Counsel", "approves", "Breach Notice"],
+        ["Communications Lead", "sends_to", "Customer"],
+        ["Privacy Office", "responsible_for", "Breach Register"],
+        ["General Counsel", "reports_to", "Chief Executive Officer"]
+      ]
+    },
+    "HR-415_Hiring_Process.md": {
+      "entities": [
+        ["Talent Acquisition", "team"], ["Hiring Committee", "team"], ["HR Operations Team|HR Operations", "team"], ["IT Helpdesk", "team"],
+        ["Hiring Manager", "role"], ["Finance Business Partner", "role"], ["Recruiter", "role"], ["Interviewer", "role"],
+        ["People Director", "role"], ["Candidate", "role"],
+        ["Greenhouse", "system"], ["Calendly", "system"], ["DocuSign", "system"], ["BambooHR", "system"], ["Okta", "system"],
+        ["Headcount Request", "artifact"], ["Job Description", "artifact"], ["Scorecard", "artifact"], ["Offer Letter", "artifact"],
+        ["Employee Record", "artifact"]
+      ],
+      "relations": [
+        ["Hiring Manager", "submits", "Headcount Request"],
+        ["Hiring Manager", "sends_to", "Finance Business Partner"],
+        ["Recruiter", "creates", "Job Description"],
+        ["Recruiter", "uses", "Greenhouse"],
+        ["Recruiter", "uses", "Calendly"],
+        ["Interviewer", "creates", "Scorecard"],
+        ["Interviewer", "uses", "Greenhouse"],
+        ["Hiring Committee", "reviews", "Scorecard"],
+        ["Recruiter", "creates", "Offer Letter"],
+        ["People Director", "approves", "Offer Letter"],
+        ["Offer Letter", "sends_to", "Candidate"],
+        ["Recruiter", "sends_to", "HR Operations Team|HR Operations"],
+        ["HR Operations Team|HR Operations", "creates", "Employee Record"],
+        ["HR Operations Team|HR Operations", "uses", "BambooHR"],
+        ["Okta", "depends_on", "BambooHR"]
+      ]
+    },
+    "FIN-560_Month_End_Close.txt": {
+      "entities": [
+        ["Accounts Receivable", "team"], ["Accounts Payable", "team"], ["Executive Board", "team"],
+        ["Financial Controller", "role"], ["Payroll Specialist", "role"], ["Treasury Analyst", "role"],
+        ["Group Accountant", "role"], ["Finance Director", "role"],
+        ["Oracle", "system"], ["Kyriba", "system"], ["Excel", "system"],
+        ["Invoice", "artifact"], ["Payroll Journal", "artifact"], ["Bank Reconciliation", "artifact"],
+        ["Trial Balance", "artifact"], ["Management Accounts", "artifact"]
+      ],
+      "relations": [
+        ["Accounts Receivable", "uses", "Oracle"],
+        ["Payroll Specialist", "uses", "Oracle"],
+        ["Treasury Analyst", "uses", "Kyriba"],
+        ["Treasury Analyst", "submits", "Bank Reconciliation"],
+        ["Treasury Analyst", "sends_to", "Financial Controller"],
+        ["Financial Controller", "reviews", "Bank Reconciliation"],
+        ["Financial Controller", "reviews", "Trial Balance"],
+        ["Group Accountant", "creates", "Management Accounts"],
+        ["Group Accountant", "uses", "Excel"],
+        ["Financial Controller", "reviews", "Management Accounts"],
+        ["Finance Director", "approves", "Management Accounts"],
+        ["Finance Director", "sends_to", "Executive Board"],
+        ["Oracle", "depends_on", "Kyriba"],
+        ["Financial Controller", "reports_to", "Finance Director"]
+      ]
+    },
+    "ENG-330_Field_Service_Visits.md": {
+      "entities": [
+        ["Service Operations", "team"], ["Contact Centre", "team"],
+        ["Customer", "role"], ["Dispatcher", "role"], ["Field Technician", "role"], ["Service Manager", "role"],
+        ["Warranty Administrator", "role"], ["Regional Director", "role"],
+        ["Freshdesk", "system"], ["Coupa", "system"], ["Box", "system"],
+        ["Service Ticket", "artifact"], ["Safety Checklist", "artifact"], ["Visit Report", "artifact"], ["Credit Note", "artifact"],
+        ["Service Level Agreement", "artifact"]
+      ],
+      "relations": [
+        ["Contact Centre", "creates", "Service Ticket"],
+        ["Contact Centre", "uses", "Freshdesk"],
+        ["Dispatcher", "sends_to", "Field Technician"],
+        ["Field Technician", "submits", "Visit Report"],
+        ["Service Manager", "reviews", "Visit Report"],
+        ["Warranty Administrator", "creates", "Credit Note"],
+        ["Visit Report", "stored_in", "Box"],
+        ["Freshdesk", "depends_on", "Coupa"],
+        ["Field Technician", "reports_to", "Service Manager"],
+        ["Dispatcher", "reports_to", "Service Manager"],
+        ["Regional Director", "responsible_for", "Service Level Agreement"]
+      ]
     }
   }
 }
