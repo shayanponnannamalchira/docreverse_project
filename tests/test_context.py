@@ -60,8 +60,8 @@ class SentenceTests(unittest.TestCase):
 
 class DocumentTests(unittest.TestCase):
     def test_names_outside_the_vocabulary_are_learned_from_use(self):
-        names = learn_names(["The Grants Steward approves the Research Budget.", "Files are deployed using Azure Pipelines."])
-        self.assertEqual(names["Grants Steward"], "role")
+        names = learn_names(["The Grants Convenor approves the Research Budget.", "Files are deployed using Azure Pipelines."])
+        self.assertEqual(names["Grants Convenor"], "role")
         self.assertEqual(names["Azure Pipelines"], "system")
 
     def test_learned_names_are_recognised_everywhere_in_the_document(self):

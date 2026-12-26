@@ -24,38 +24,51 @@ _ACTIVE = [
     ("responsible_for", r"(?:is|are)\s+(?:responsible|accountable)\s+for|(?:is|are)\s+in\s+charge\s+of|takes?\s+ownership\s+of|"
                         r"owns?|manages?|maintains?|oversees?|handles?|administers?|runs?"),
     ("depends_on", r"depends?\s+(?:up)?on|rel(?:y|ies)\s+(?:up)?on|requires?|integrates?\s+with|syncs?\s+(?:with|to)|connects?\s+to"),
+    ("pulls", r"pulls?|gets?|obtains?|receives?|imports?|fetch(?:es)?|takes?|exchanges?"),
     ("feeds", r"feeds?(?:\s+into)?"),
-    ("approves", r"approv(?:es?|ed)|signs?\s+off(?:\s+on)?|signed\s+off(?:\s+on)?|authori[sz](?:es?|ed)"),
-    ("reviews", r"reviews?|reviewed|audits?|audited|verif(?:y|ies|ied)|validate[sd]?|inspect(?:s|ed)?|check(?:s|ed)?"),
+    ("approves", r"approv(?:es?|ed)|signs?\s+off(?:\s+on)?|signed\s+off(?:\s+on)?|authori[sz](?:es?|ed)|(?:counter)?sign(?:s|ed)?|ratif(?:y|ies|ied)|endorse[sd]?"),
+    ("reviews", r"evaluate[sd]?|assess(?:es|ed)?|scores?|scored|reads?|examine[sd]?|reviews?|reviewed|audits?|audited|verif(?:y|ies|ied)|validate[sd]?|inspect(?:s|ed)?|check(?:s|ed)?"),
     ("triggers", r"triggers?|triggered|initiate[sd]?|kicks?\s+off|starts?|started|causes?|caused|results?\s+in|leads?\s+to"),
     ("submits", r"sends?|sent|forward(?:s|ed)?|submit(?:s|ted)?|emails?|emailed|return(?:s|ed)?|deliver(?:s|ed)?|"
-                r"hands?\s+over|handed\s+over|passes|shares?|shared"),
+                r"hands?\s+over|handed\s+over|pass(?:es|ed)?|shares?|shared|publish(?:es|ed)?|circulate[sd]?|distribute[sd]?|"
+                r"provides?|provided|suppl(?:y|ies|ied)|cop(?:y|ies|ied)"),
     ("sends_to", r"escalate[sd]?|routes?|routed|assign(?:s|ed)?|notif(?:y|ies|ied)|inform(?:s|ed)?|alert(?:s|ed)?|"
                  r"contact(?:s|ed)?|pages?|paged|presents?|presented|tells?|told|reports?|reported"),
     ("uses", r"uses?|used|logs?\s+(?:in|into|on|onto)(?:\s+to)?|logged\s+(?:in|into|on|onto)|access(?:es|ed)?|enters?|entered|"
              r"records?|recorded|stores?|stored|tracks?|tracked|updates?|updated|uploads?|uploaded|posts?|posted"),
     ("creates", r"creates?|created|opens?|opened|raises?|raised|files?|filed|generates?|generated|produces?|produced|issues?|"
                 r"issued|prepares?|prepared|completes?|completed|fills?\s+(?:out|in)|filled\s+(?:out|in)|drafts?|drafted|"
-                r"writes?|wrote|logs?|logged"),
+                r"writes?|wrote|logs?|logged|compiles?|compiled|develops?|developed"),
 ]
 # --- passive voice: predicate -> participles
 _PASSIVE = [
-    ("approves", r"approved|authori[sz]ed|signed\s+off"),
+    ("approves", r"approved|authori[sz]ed|signed\s+off|(?:counter)?signed|ratified|endorsed"),
     ("reviews", r"reviewed|verified|validated|checked|audited|inspected"),
     ("responsible_for", r"owned|maintained|managed|handled|administered|overseen"),
     ("creates", r"created|opened|raised|filed|generated|issued|prepared|completed|drafted|written|produced"),
     ("triggers", r"triggered|initiated|started|caused"),
     ("notifies", r"notified|informed|alerted|contacted|paged"),
-    ("sends_to", r"sent|forwarded|submitted|escalated|routed|assigned|delivered|reported|directed|returned|emailed"),
+    ("sends_to", r"sent|forwarded|submitted|escalated|routed|assigned|delivered|reported|directed|returned|emailed|shared|published|circulated|distributed|provided|supplied|passed|presented"),
     ("stored_in", r"stored|recorded|logged|tracked|kept|saved|archived|filed|held"),
-    ("other", r"done|made|paid|posted|entered|updated|processed|ordered|scheduled|tested"),
+    ("other", r"done|made|paid|posted|entered|updated|processed|ordered|scheduled|tested|"
+              r"deployed|installed|built|released|configured|collected|published|uploaded|carried\s+out|arranged|booked|monitored"),
 ]
 _ADV = (r"(?:(?:must|shall|will|should|can|may|could|would|needs?\s+to|has\s+to|have\s+to|is\s+to|are\s+to|also|then|first|"
-        r"next|finally|always|usually|only|both|jointly|who|which|that|not|\w+ly)\s+)*")
+        r"next|finally|always|usually|only|both|jointly|either|in\s+turn|who|which|that|not|\w+ly)\s+)*")
 _ACTIVE_RE = re.compile("|".join(rf"(?P<{p}>\b(?:{v})\b)" for p, v in _ACTIVE), re.I)
 _PART = "|".join(rf"(?P<{p}>(?:{v}))" for p, v in _PASSIVE)
 _PASSIVE_RE = re.compile(rf"(?P<aux>\b(?:is|are|was|were|be|been|being)\s+|(?P<conj>,\s*(?:and\s+|then\s+)?|\b(?:and|or|then)\s+))"
                          rf"(?:not\s+)?(?:\w+ly\s+|also\s+|then\s+|first\s+)*(?:{_PART})\b(?:\s+off)?", re.I)
+
+# "a Permit issued by the Supervisor": a passive without "is"
+_REDUCED_RE = re.compile(rf"(?<=\x01)\s+(?:{_PART})\s+(?=by\b)", re.I)
+# "is responsible for approving", "have it approved by"
+_GERUND = [("approves", r"approving|authori[sz]ing|signing(?:\s+off)?"), ("reviews", r"reviewing|checking|verifying|auditing|validating|inspecting|assessing"),
+           ("creates", r"creating|preparing|writing|drafting|producing|raising|completing|issuing|compiling"),
+           ("submits", r"sending|submitting|sharing|publishing|distributing|providing|forwarding|circulating"), ("sends_to", r"notifying|informing|escalating|alerting"),
+           ("responsible_for", r"managing|maintaining|overseeing|handling|running|administering")]
+_DUTY_RE = re.compile(r"\b(?:is|are)\s+(?:\w+ly\s+)?(?:responsible|accountable)\s+for\s+(?:" + "|".join(rf"(?P<{p}>{v})" for p, v in _GERUND) + r")\b", re.I)
+_CAUSATIVE_RE = re.compile(rf"\b(?:have|has|had|get|gets)\s+(?:{{det}}\s+)?(?P<what>\x01+)\s+(?:{_PART})\s+(?=by\b)".replace("{det}", "(?:the|an?|each|every|all)"), re.I)
 
 _DET = r"(?:the|an?|each|every|all|any|our|your|their|its|this|that|these|those|both|both\s+the)"
 _ONLY_DET = re.compile(rf"\s*(?:{_DET}\s+)?", re.I)
@@ -64,7 +77,7 @@ _CLAUSE_START = re.compile(r"[;:]\s*|,\s+|\s-\s|\b(?:when|if|once|before|after|u
 _LEAD_IN = re.compile(rf"\s*(?:(?:and|but|then|so|if|when|once|before|after|unless|until|because|while|finally|next|first|only)\s+)*(?:{_DET}\s+)?", re.I)
 _STOP = re.compile(r";|\b(?:when|if|once|before|after|unless|until|because|while|so\s+that|who|which)\b|,\s*(?:and|but|then|so)\b", re.I)
 _PREP = re.compile(r"\b(to|with|in|into|on|onto|via|using|through|within|from|by|for|against|of|at|over|above|under|about|during|without|between|as)\b", re.I)
-_PLACE = {"in", "into", "on", "onto", "via", "using", "through", "within", "from"}
+_PLACE = {"with", "in", "into", "on", "onto", "via", "using", "through", "within", "from"}
 _NOUN_BEFORE = re.compile(rf"(?:\b{_DET}|\b(?:of|for|by|in|with|no|new|his|her|per|from|'s))\s+$", re.I)
 _TO_BEFORE = re.compile(r"\bto\s+$", re.I)
 _MODAL_TO = re.compile(r"\b(?:needs?|has|have|is|are|required|able|allowed|expected)\s+to\s+$", re.I)
@@ -74,12 +87,28 @@ _NEGATED = re.compile(r"\b(?:not|never|cannot|no\s+longer)\s+(?:\w+ly\s+)?(?:be\
 _VERB_SLOT = re.compile(rf"(?:^|\x01|[,;:)]|\b(?:and|or|then|but|who|which|that|to)\b)\s*{_ADV}$|\x01\s+(?:on|in|at|of|for|from|with)(?:\s+\w+){{1,4}}\s+$", re.I)
 _CONTINUES = re.compile(rf"(?:^|,|\b(?:and|or|then|but|who|which)\b)\s*{_ADV}$", re.I)
 
+# duties written as nouns, rewritten as the verb they stand for (padded, so positions stay valid)
+_NOUN_FORMS = [
+    (re.compile(r"\b(?:(?:must|shall|should|will|may)\s+)?(?:also\s+)?(?:needs?|requires?|ha(?:s|ve)|get)\s+(?:\w+\s+)?(?:approval|sign-off|authori[sz]ation)\s+(?:from|by|of)\b", re.I), "is approved by"),
+    (re.compile(r"\b(?:also\s+)?(?:needs?|requires?)\s+(?:a\s+|\w+\s+)?review\s+by\b", re.I), "is reviewed by"),
+    (re.compile(r"\b(?:is|are|remains?)\s+the\s+responsibility\s+of\b", re.I), "is managed by"),
+    (re.compile(r"\bit\s+is\s+the\s+(?:responsibility|duty|task|job)\s+of\b", re.I), ""),
+]
+
+
+def _verbal(sentence: str) -> str:
+    for rx, verb in reversed(_NOUN_FORMS):
+        sentence = rx.sub(lambda m: verb.ljust(len(m.group(0))) if len(verb) <= len(m.group(0)) else m.group(0), sentence)
+    return sentence
+
+
+_NOT_ASIDE = re.compile(r",\s*(?:and\s+)?not\s+(?:the\s+|an?\s+)?[^,.;]{2,50},")
 _FREE_TEXT = {"approves", "responsible_for", "reviews", "triggers", "creates", "depends_on"}
 _OBJ_CUT = re.compile(r"[;]|,(?!\d)|\.(?!\d)|\b(?:when|if|before|after|within|once|so that|because|unless|until|and then|and|or|which|that)\b", re.I)
 _OBJECT_KINDS = {
     "approves": ("artifact", "system", "role", "team"), "reviews": ("artifact", "system", "role", "team"), "creates": ("artifact",), "submits": ("artifact",),
     "responsible_for": ("artifact", "system", "role", "team"), "triggers": ("artifact", "system", "role", "team"),
-    "depends_on": ("artifact", "system", "role", "team"), "feeds": ("system",), "reports_to": PEOPLE,
+    "depends_on": ("artifact", "system", "role", "team"), "pulls": ("system",), "feeds": ("system",), "reports_to": PEOPLE,
     "sends_to": PEOPLE, "uses": ("system",),
 }
 
@@ -91,6 +120,7 @@ class _Event:
     pred: str
     passive: bool = False
     carried: bool = False       # "... and approved by": the subject of the previous passive
+    reduced: bool = False       # "a Permit issued by": belongs to the name before it, not to the clause
     negated: bool = False       # "must not be approved by": the event is stated not to happen
 
 
@@ -106,12 +136,19 @@ def _events(text: str) -> List[_Event]:
                 continue
         after_passive = True
         negated = bool(_NEGATED.search(text[:m.start()][-25:]) or re.search(r"\bnot\b", m.group(0), re.I))
-        out.append(_Event(m.start(), m.end(), pred, True, bool(m.group("conj")), negated))
+        out.append(_Event(m.start(), m.end(), pred, True, bool(m.group("conj")), negated=negated))
+    for m in _DUTY_RE.finditer(text):
+        out.append(_Event(m.start(), m.end(), m.lastgroup or "", negated=bool(re.search(r"\bnot\b", m.group(0)))))
+    for rx in (_CAUSATIVE_RE, _REDUCED_RE):
+        for m in rx.finditer(text):
+            if not any(e.start < m.end() and m.start() < e.end for e in out):
+                pred = next(p for p, _ in _PASSIVE if m.group(p))
+                out.append(_Event(m.start(pred), m.end(pred), pred, True, reduced=True))
     for m in _ACTIVE_RE.finditer(text):
         if any(e.start < m.end() and m.start() < e.end for e in out):
             continue
         before = text[:m.start()]
-        if _NOUN_BEFORE.search(before) or not (_VERB_SLOT.search(before) or _MODAL.search(before)):
+        if _NOUN_BEFORE.search(before) and not re.search(r"\x01\s+both\s+$", before) or not (_VERB_SLOT.search(before) or _MODAL.search(before)):
             continue
         if _TO_BEFORE.search(before) and not _MODAL_TO.search(before) and not re.search(r"\x01\s*to\s+$", before):
             continue                                                      # "to calculate pay" is a purpose, not an event
@@ -128,12 +165,12 @@ def _mask(sentence: str, spans: List[Span]) -> str:
 
 
 class _Sentence:
-    def __init__(self, sentence: str, spans: List[Span], section: str):
+    def __init__(self, sentence: str, spans: List[Span], section: str, evidence: str):
         self.raw = sentence
         self.text = _mask(sentence, spans)
         self.spans = [s for s in spans if not re.match(r"['’]s?\b", sentence[s.end:])]   # "the patient's card" is not the patient
         self.section = section
-        self.evidence = shorten(sentence, 240)
+        self.evidence = evidence
         self.events = _events(self.text)
         self.rels: List[Relation] = []
         self.actors: List[Tuple[int, List[Span]]] = []       # subject of each active verb, by position
@@ -187,9 +224,13 @@ class _Sentence:
             if s.start < start or s.end > end:
                 continue
             between = self.text[pos:s.start]
+            if pos == start and re.search(r"\w\s*,", between):
+                break                           # "reports a fault, the Contact Centre logs it": a new clause
             preps = _PREP.findall(between)
             if preps:
                 prep = preps[-1].lower()
+            elif out and (out[-1][1].kind in PEOPLE) != (s.kind in PEOPLE) and out[-1][0] is None and s.kind != "system":
+                break                           # "submits the Report and the customer signs it": a new clause
             elif pos != start and not (_LINK.fullmatch(between) and between.strip()):
                 prep = "?"                      # another noun phrase, related in a way we do not know
             elif len(between.split()) > 6:
@@ -219,7 +260,7 @@ class _Sentence:
     def _is_noun(self, ev: _Event, direct: Span) -> bool:
         """"The employee record": a bare verb form right after a singular person is a noun."""
         word = self.raw[ev.start:ev.end].lower().split()[0]
-        return (direct.kind == "role" and not word.endswith(("s", "ed")) and self.raw[direct.end - 1] != "s"
+        return (direct.kind == "role" and not direct.back_reference and not word.endswith(("s", "ed")) and self.raw[direct.end - 1] != "s"
                 and not self.text[direct.end:ev.start].strip() and len(self.group_before(direct, 0)) == 1
                 and word not in ("sent", "wrote", "told", "is", "are"))
 
@@ -228,18 +269,27 @@ class _Sentence:
         subject: List[Span] = []
         patient: List[Span] = []
         patient_text: Optional[str] = None
+        previous = ""                           # who writes something also shares it; who approves it may not
         pos = 0
         for i, ev in enumerate(self.events):
             stop = self.events[i + 1].start if i + 1 < len(self.events) else len(self.text)
             before = [s for s in self.spans if pos <= s.start and s.end <= ev.start]
             opener = self.clause_subject(pos, ev.start)
 
+            if ev.reduced:
+                named = [s for s in self.spans if s.end <= ev.start]
+                if named:
+                    self._passive(ev, stop, named[-1:], None)
+                    subject = subject or [s for p, s in self.objects(ev.end, stop) if p == "by" and s.kind in PEOPLE][:1]
+                continue
             if ev.passive:
                 if not ev.carried:
                     patient, patient_text = self._patient(pos, ev.start, before)
                 if not ev.negated:
-                    self._passive(ev, stop, patient, patient_text)
-                subject = [s for p, s in self.objects(ev.end, stop) if p == "by" and s.kind in PEOPLE][:1]
+                    self._passive(ev, stop, patient, patient_text, subject if ev.carried and previous == "creates" else [])
+                agents = [s for p, s in self.objects(ev.end, stop) if p == "by" and s.kind in PEOPLE][:1]
+                subject = agents or (subject if ev.carried else [])
+                previous = ev.pred
                 pos = ev.end
                 continue
 
@@ -247,6 +297,9 @@ class _Sentence:
                                                            self.text[before[-1].end:ev.start], re.I) else None
             if direct and self._is_noun(ev, direct):
                 continue
+            if direct and direct.kind == "system" and subject and re.search(r",\s*(?:and\s+|then\s+)*$|\b(?:in|into|on|using|via)\s+(?:the\s+)?$",
+                                                                            self.text[pos:direct.start]) and "," in self.text[direct.end:ev.start]:
+                direct = None                   # "records it in Epic, then prepares ...": Epic is a place, not the one who prepares
             gap = self.text[pos:ev.start]
             continues = bool(_CONTINUES.search(gap) or _MODAL.search(gap))
             if direct and (direct.kind != "artifact" or ev.pred in ("triggers", "depends_on")):
@@ -258,6 +311,9 @@ class _Sentence:
                 if opener or subject:
                     continue                    # an adjective or noun inside the clause: "pays approved claims"
                 subject = []                    # a verb whose subject we cannot name
+            if subject and re.search(r"\bno\s+$", self.raw[:subject[0].start], re.I) or subject and self.raw[subject[0].start:].startswith("No "):
+                pos = ev.end                    # "No Contractor may sign"
+                continue
             if subject and not ev.negated:
                 self._active(ev, stop, subject)
                 self.actors.append((ev.start, subject))
@@ -287,12 +343,24 @@ class _Sentence:
                 else:
                     break
             return group, None
+        if re.match(r"\s*(?:which|that)\b", self.text[at:end], re.I):
+            named = [s for s in self.spans if s.end <= at + 1]      # "the Plan, which is reviewed by"
+            return named[-1:], None
         words = re.sub(rf"\s+{_ADV}$", "", self.raw[at:end].rstrip() + " ").split()
         return [], " ".join(words) if 1 <= len(words) <= 7 and not spans and words[0].lower() not in ("it", "they", "this", "that") else None
 
-    def _passive(self, ev: _Event, stop: int, patient: List[Span], patient_text: Optional[str]) -> None:
+    def _passive(self, ev: _Event, stop: int, patient: List[Span], patient_text: Optional[str],
+                 carried: Optional[List[Span]] = None) -> None:
         objs = self.objects(ev.end, stop)
         agents = [s for p, s in objs if p == "by" and s.kind != "artifact"]
+        if ev.pred == "sends_to":              # "is submitted to B by A", "is written by A and shared with B"
+            for a in agents or carried or []:
+                for p in patient:
+                    if a.kind in PEOPLE and p.kind == "artifact":
+                        self.emit(a, "submits", p.name, p.kind)
+                for prep, s in objs:
+                    if a.kind in PEOPLE and prep in ("to", "with") and s.kind in PEOPLE:
+                        self.emit(a, "sends_to", s.name, s.kind)
         if ev.pred == "notifies":
             for a in agents:
                 for p in patient:
@@ -334,6 +402,11 @@ class _Sentence:
                     if s.kind == "system" and subj.kind == "system":
                         self.emit(s, "depends_on", subj.name, subj.kind)
                 continue
+            if ev.pred == "pulls":              # one system reading from another
+                for p, s in objs:
+                    if subj.kind == "system" and s.kind == "system" and p in ("from", "with"):
+                        self.emit(subj, "depends_on", s.name, s.kind)
+                continue
             if ev.pred in ("submits", "sends_to"):
                 for s in direct:
                     if s.kind in PEOPLE:                                   # "notifies the Employee"
@@ -351,7 +424,14 @@ class _Sentence:
             if ev.pred == "reviews" and any(p == "against" for p, _ in objs):
                 found = True                    # "checks the supplier against the list" is a comparison
                 continue
+            if ev.pred == "creates" and re.match(r"file|lodge|raise", self.raw[ev.start:ev.end], re.I):
+                for p, s in objs:
+                    if p == "with" and s.kind in PEOPLE:                   # "files the claim with the Insurer"
+                        self.emit(subj, "sends_to", s.name, s.kind)
             for s in direct:
+                if s.back_reference and re.match(r"log", self.raw[ev.start:ev.end], re.I):
+                    found = True                # "logs it in Trello" records the thing, it does not make it
+                    continue
                 if s.kind in wanted:
                     self.emit(subj, ev.pred, s.name, s.kind)
                     found = True
@@ -395,4 +475,9 @@ class _Sentence:
 def extract_relations(sentence: str, spans: List[Span], section: str) -> List[Relation]:
     if sentence.rstrip().endswith("?"):         # a question states nothing
         return []
-    return _Sentence(sentence, spans, section).run()
+    evidence = shorten(sentence, 240)
+    aside = _NOT_ASIDE.search(sentence)
+    if aside:                                   # "the Manager, not the Cashier, approves"
+        spans = [s for s in spans if not aside.start() <= s.start < aside.end()]
+        sentence = sentence[:aside.start()] + " " * (aside.end() - aside.start()) + sentence[aside.end():]
+    return _Sentence(_verbal(sentence), spans, section, evidence).run()

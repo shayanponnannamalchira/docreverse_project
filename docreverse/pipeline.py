@@ -18,6 +18,7 @@ from .models import Document, Extraction, Mention, Relation
 from .store import Store
 from .textutil import shorten, split_sentences
 
+CLAUSE_NUMBER = re.compile(r"^(?:\d{1,2}(?:\.\d{1,2})+|\([a-z0-9]{1,3}\))\.?\s+(?=[A-Z])")      # "3.1 The Owner ..." in policies
 ANALYSED_KINDS = {"paragraph", "list_item", "table_row", "field", "comment"}
 
 
@@ -55,15 +56,42 @@ def _row_relations(row: str, gaz: Gazetteer, recent: List[str], section: str) ->
     return out
 
 
+# column titles that say how the first column relates to the people or systems in the cell
+_COLUMNS = [("uses", re.compile(r"^(?:used by|users?)$", re.I)), ("approves", re.compile(r"^(?:approved by|approvers?|sign-?off)$", re.I)),
+            ("reviews", re.compile(r"^(?:reviewed by|reviewers?|checked by)$", re.I)),
+            ("creates", re.compile(r"^(?:prepared by|created by|authors?|written by|raised by)$", re.I)),
+            ("responsible_for", re.compile(r"^(?:(?:\w+ )?owners?|owned by|maintained by|managed by|responsible|accountable)$", re.I))]
+
+
+def _register_relations(row: str, gaz: Gazetteer, section: str) -> List[Relation]:
+    """A register names a thing first and people under a column title: "System: Oracle; Used by: Payroll Team"."""
+    cells = [(h.strip(), v.strip()) for h, sep, v in (c.partition(": ") for c in row.split("; ")) if sep]
+    if len(cells) < 2:
+        return []
+    title, thing = cells[0]
+    whole = next((s for s in find_spans(thing, gaz) if s.end - s.start == len(thing)), None)
+    kind = whole.kind if whole else "system" if re.fullmatch(r"(?:system|tool|application|software|platform)(?: name)?", title, re.I) else None
+    if kind not in ("system", "artifact"):
+        return []
+    out: List[Relation] = []
+    for head, value in cells[1:]:
+        pred = next((p for p, rx in _COLUMNS if rx.match(head)), None)
+        if pred and not (pred == "uses" and kind != "system"):
+            out += [Relation(s.name, s.kind, pred, whole.name if whole else thing, kind, section, shorten(row, 240))
+                    for s in find_spans(value, gaz) if s.kind in ("role", "team")]
+    return out
+
+
 def analyse_document(doc: Document, gaz: Optional[Gazetteer] = None) -> Extraction:
     ex = Extraction()
     gaz = gaz or Gazetteer()
-    parsed = [(sec, blk, split_sentences(blk.text)) for sec in doc.sections for blk in sec.blocks if blk.kind in ANALYSED_KINDS]
+    parsed = [(sec, blk, split_sentences(CLAUSE_NUMBER.sub("", blk.text))) for sec in doc.sections for blk in sec.blocks if blk.kind in ANALYSED_KINDS]
     learned = learn_names((s for _, blk, sents in parsed if blk.kind != "field" for s in sents), gaz)
     gaz = gaz.with_learned(learned)
 
     recent: List[str] = []          # artifacts named so far, newest last: what "it" and "the request" can refer to
     for sec, blk, sents in parsed:
+        last: Optional[Relation] = None     # what "she" in the next sentence of the same paragraph refers to
         for sent in sents:
             owner = owner_span(sent, gaz)
             spans = [owner] if owner else find_spans(sent, gaz)
@@ -71,9 +99,12 @@ def analyse_document(doc: Document, gaz: Optional[Gazetteer] = None) -> Extracti
                 spans = [s for s in spans if s.start > sent.find(":")]
             for sp in spans:
                 ex.mentions.append(Mention(sp.name, sp.kind, sec.heading, sent[:240]))
-            ex.relations.extend(extract_relations(sent, resolve_references(sent, spans, recent), sec.heading))
+            found = extract_relations(sent, resolve_references(sent, spans, recent, last), sec.heading)
+            ex.relations.extend(found)
+            last = found[-1] if found else last
             if blk.kind == "table_row":
                 ex.relations.extend(_row_relations(sent, gaz, recent, sec.heading))
+                ex.relations.extend(_register_relations(sent, gaz, sec.heading))
             recent.extend(sp.name for sp in spans if sp.kind == "artifact")
             if blk.kind != "field":
                 rule = extract_rule(sent, sec.heading)

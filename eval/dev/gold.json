@@ -219,6 +219,7 @@
         ["Dispatcher", "sends_to", "Field Technician"],
         ["Field Technician", "submits", "Visit Report"],
         ["Service Manager", "reviews", "Visit Report"],
+        ["Customer", "approves", "Visit Report"],
         ["Warranty Administrator", "creates", "Credit Note"],
         ["Visit Report", "stored_in", "Box"],
         ["Freshdesk", "depends_on", "Coupa"],

@@ -69,7 +69,12 @@ _ROLE_HEADS = (
     "Executive|Assistant|President|Owner|Approver|Reviewer|Auditor|Recruiter|Accountant|Architect|Developer|"
     "Technician|Representative|Advisor|Counsel|Agent|Commander|Employee|Customer|Vendor|Supplier|Requester|"
     "Requestor|Applicant|Contractor|Candidate|Staff|Partner|Holder|Operator|Clerk|Planner|Buyer|Consultant|Secretary|"
-    "Treasurer|Chair|Trainer|Tester|Designer|Inspector|Sponsor|Champion"
+    "Treasurer|Chair|Trainer|Tester|Designer|Inspector|Sponsor|Champion|"
+    "Adviser|Nurse|Physician|Doctor|Surgeon|Pharmacist|Therapist|Teacher|Tutor|Lecturer|Student|Parent|Tenant|Landlord|"
+    "Member|Patient|Citizen|Resident|Visitor|Driver|Dispatcher|Courier|Carrier|Broker|Underwriter|Adjuster|Regulator|"
+    "Scientist|Chemist|Lawyer|Solicitor|Paralegal|Editor|Writer|Leader|Chef|Host|Receptionist|Cashier|Mechanic|"
+    "Electrician|Installer|Surveyor|Bookkeeper|Investigator|Volunteer|Donor|Trustee|Cardholder|Signatory|Superintendent|Steward|Worker|Handler|"
+    "Warden|Registrar|Bursar|Porter|Cleaner|Librarian|Archivist|Operative"
 )
 _TEAM_HEADS = "Team|Department|Committee|Board|Desk|Group|Office|Division|Council|Unit|Function|Centre|Center|Helpdesk|Squad|Branch"
 _ARTIFACT_HEADS = (
@@ -99,11 +104,21 @@ ARTIFACT_RE = re.compile(rf"\b({_CAP1}(?:{_ARTIFACT_HEADS})s?)\b")
 
 _LOW_ROLE = ("manager|director|analyst|engineer|officer|coordinator|administrator|supervisor|lead|specialist|controller|"
              "approver|reviewer|auditor|recruiter|accountant|architect|developer|technician|representative|advisor|"
-             "employee|customer|vendor|supplier|requester|requestor|applicant|contractor|candidate|commander")
+             "employee|customer|vendor|supplier|requester|requestor|applicant|contractor|candidate|commander|"
+             "adviser|nurse|physician|doctor|surgeon|pharmacist|therapist|teacher|tutor|lecturer|student|parent|tenant|landlord|"
+             "member|patient|citizen|resident|visitor|driver|dispatcher|courier|carrier|broker|underwriter|adjuster|regulator|"
+             "scientist|chemist|lawyer|solicitor|paralegal|editor|writer|receptionist|cashier|mechanic|electrician|installer|"
+             "surveyor|bookkeeper|investigator|volunteer|donor|trustee|cardholder|signatory|superintendent")
 _LOW_TEAM = "team|department|committee|board|desk|group|division|council"
 _LOW_ARTIFACT = ("form|report|request|ticket|invoice|order|receipt|notice|checklist|template|agreement|contract|"
                  "statement|memo|claim|voucher|certificate|proposal|scorecard|questionnaire|record|requisition|letter")
-LOW_ROLE_RE = re.compile(rf"\b(?:the|a|an|your|their|each|every|any|our|to|by)\s+((?:[a-z]+\s){{0,2}}(?:{_LOW_ROLE})s?)\b")
+LOW_ROLE_RE = re.compile(rf"\b(?:[Tt]he|[Aa]n?|[Yy]our|their|[Ee]ach|[Ee]very|[Aa]ny|[Oo]ur|to|by)\s+((?:[a-z]+\s){{0,2}}(?:{_LOW_ROLE})s?)\b")
+# without an article, only where a person must stand: "informs affected customers"
+LOW_PLURAL_ROLE_RE = re.compile(rf"\b(?:inform|notify|tell|contact|remind|email|alert|ask|advise)(?:s|ies)?\s+((?:[a-z]+\s)?(?:{_LOW_ROLE})s)\b", re.I)
+LOW_PLURAL_ARTIFACT_RE = re.compile(r"\b((?:invoice|contract|voucher|quote)s)\b")
+# capitals inside a word are how product names are written: NetSuite, SharePoint, BambooHR
+CAMEL_RE = re.compile(r"\b(?!Mc|Mac)([A-Z][a-z]+[A-Z][A-Za-z]*)\b")
+_VERB_AFTER_PERSON = re.compile(rf"(?:{_LOW_ROLE})\s+(?:{_LOW_ARTIFACT})s$")
 LOW_TEAM_RE = re.compile(rf"\b(?:the|our|your|to|by|with|from|a|an)\s+((?:[a-z]+\s){{1,2}}(?:{_LOW_TEAM}))\b")
 LOW_ARTIFACT_RE = re.compile(
     rf"\b(?:the|a|an|your|their|each|every|any|this|that|completed|signed)\s+((?:[a-z]+\s){{1,2}}(?:{_LOW_ARTIFACT}))s?\b")
@@ -148,6 +163,19 @@ def _clean_low(name: str, head_alone_ok: bool) -> str:
     return _title(" ".join(words))
 
 
+_LEADING_DET = re.compile(r"(?:The|An?|Each|Every|Any|All|Our|Your|This|That|Both|No)\s+")
+
+
+def _full_name(m: "re.Match") -> str:
+    """After a determiner every word belongs to the name ("the Review Board", "The Contact Centre"). Without one the
+    first word may be a verb ("Notify Line Manager")."""
+    name = m.group(1)
+    det = _LEADING_DET.match(name)
+    if det:
+        return name[det.end():]
+    return name if AFTER_DET_RE.search(m.string[:m.start()]) else strip_leading(name)
+
+
 def depluralize(name: str) -> str:
     if name.endswith("ies"):
         return name
@@ -166,13 +194,13 @@ def find_spans(text: str, gaz: Optional[Gazetteer] = None) -> List[Span]:
             cands.append(Span(m.start(group), m.end(group), gaz.canonical(name), kind))
 
     for m in ROLE_RE.finditer(text):
-        name = strip_leading(m.group(1))
+        name = _full_name(m)
         if name:
             add(m, 1, "role", depluralize(name))
     for m in SPECIAL_ROLE_RE.finditer(text):
         add(m, 1, "role", m.group(1))
     for m in TEAM_RE.finditer(text):
-        name = strip_leading(m.group(1))
+        name = _full_name(m)
         if len(name.split()) >= 2 or name.split()[-1:] and depluralize(name.lower()) not in {"team", "group", "board", "office", "unit"}:
             if name:
                 add(m, 1, "team", depluralize(name))
@@ -182,25 +210,29 @@ def find_spans(text: str, gaz: Optional[Gazetteer] = None) -> List[Span]:
         name = strip_leading(m.group(1))
         if " " in name and name.split()[0] not in CAP_STOP:
             add(m, 1, "team", name)
-    for rx in (LONE_ARTIFACT_RE, LOW_LONE_ARTIFACT_RE):
+    for rx in (LONE_ARTIFACT_RE, LOW_LONE_ARTIFACT_RE, LOW_PLURAL_ARTIFACT_RE):
         for m in rx.finditer(text):
             add(m, 1, "artifact", depluralize(_title(m.group(1))))
     for m in ARTIFACT_RE.finditer(text):
         # after a determiner the words are all part of the name: "an Access Request", but "Submit Expense Report"
-        name = m.group(1) if AFTER_DET_RE.search(text[:m.start()]) else strip_leading(m.group(1))
+        name = _full_name(m)
         if len(name.split()) >= 2:
             add(m, 1, "artifact", depluralize(name))
     for m in LOW_ROLE_RE.finditer(text):
         name = _clean_low(m.group(1), head_alone_ok=True)
         if name:
             add(m, 1, "role", depluralize(name))
+    for m in LOW_PLURAL_ROLE_RE.finditer(text):
+        add(m, 1, "role", depluralize(_title(m.group(1).split()[-1])))
+    for m in CAMEL_RE.finditer(text):
+        add(m, 1, "system", m.group(1))
     for m in LOW_TEAM_RE.finditer(text):
         name = _clean_low(m.group(1), head_alone_ok=False)
         if name:
             add(m, 1, "team", name)
     for m in LOW_ARTIFACT_RE.finditer(text):
         name = _clean_low(m.group(1), head_alone_ok=False)
-        if name:
+        if name and not _VERB_AFTER_PERSON.search(text[m.start(1):m.end()]):        # "when a customer reports a fault"
             add(m, 1, "artifact", name)
     for m in SYS_NOUN_RE.finditer(text):
         name = strip_leading(m.group(1))
