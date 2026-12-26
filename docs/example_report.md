@@ -1,12 +1,12 @@
 # How the organisation works - reverse-engineered from documents
 
-_Generated 2026-12-26 21:34 by DocReverse. Everything below was extracted automatically; treat it as a map to verify, not as ground truth._
+_Generated 2026-12-26 22:18 by DocReverse. Everything below was extracted automatically; treat it as a map to verify, not as ground truth._
 
 ## 1. Corpus overview
 
 - **9 documents**, 27 sections (1 policy, 4 sop, 1 runbook, 2 spreadsheet, 1 presentation)
-- **6 processes**, 50 relations, 11 rules, 2 glossary terms
-- Knowledge graph: 78 nodes (24 role, 11 team, 23 artifact, 9 system, 6 process, 5 document), 99 edges
+- **6 processes**, 51 relations, 11 rules, 2 glossary terms
+- Knowledge graph: 79 nodes (24 role, 11 team, 24 artifact, 9 system, 6 process, 5 document), 100 edges
 
 ## 2. Document inventory
 
@@ -192,7 +192,7 @@ flowchart TD
 |---|---|---|
 | Accounts Payable | reviews/checks | receipts |
 | Accounts Payable Supervisor | owns / is responsible for | Expense Reimbursement SOP |
-| Chief Financial Officer | approves | Vendor |
+| Chief Financial Officer | approves | claim over $10,000; Vendor |
 | Employee | submits | Expense Report |
 | Employee | creates | Expense Report; Security Awareness Training; Access Request |
 | Employee | sends / escalates to | Line Manager |
@@ -274,9 +274,9 @@ R = carries out steps, A = owns the process, C = approves or reviews, I = is inf
 - **Incident Commander** (role): affects 6 downstream items, 1 of them processes
 - **Line Manager** (role): affects 6 downstream items, 2 of them processes
 - **SAP** (system): affects 5 downstream items, 2 of them processes
+- **Chief Financial Officer** (role): affects 4 downstream items, 1 of them processes
 - **Concur** (system): affects 4 downstream items, 1 of them processes
 - **Okta** (system): affects 4 downstream items, 2 of them processes
-- **ServiceNow** (system): affects 4 downstream items, 2 of them processes
 
 ## 7. Rules digest
 

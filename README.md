@@ -13,10 +13,10 @@ DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages 
 
 | | |
 |---|---|
-| **Accuracy** | 94% precision, 81% recall on relations in six held-out synthetic documents, up from 76% / 28% before the engine was rewritten. [How it was measured](#accuracy) |
-| **Speed** | 500 short documents read and indexed in about 7 seconds on a laptop |
+| **Accuracy** | 94% precision, 76% recall on relations in eight held-out synthetic documents, up from 73% / 15% in the first version. [How it was measured](#accuracy) |
+| **Speed** | 500 short documents read and indexed in about 8 seconds on a laptop |
 | **Dependencies** | None. Python standard library only: own parsers for Word, Excel and PowerPoint, own graph, own web server |
-| **Quality** | 103 tests, lint and coverage checks, on Linux and Windows |
+| **Quality** | 107 tests, lint and coverage checks, on Linux and Windows |
 
 - **Finds problems, with proof:** contradicting deadlines, processes without an owner, references to missing documents. Every finding quotes the sentence it came from.
 - **Knowledge graph:** ask what breaks if SAP goes down, or who depends on the Line Manager.
@@ -189,7 +189,7 @@ Global option: `--db PATH` (or env var `DOCREVERSE_DB`) chooses the index file, 
 
 ### Problems it detects
 
-`ownerless_process` · `inferred_owner` · `thin_process` · `broken_reference` · `missing_document` · `undocumented_system` · `undefined_acronym` · `stale_document` · `duplicate_process` · `conflicting_numbers`
+`ownerless_process` · `inferred_owner` · `thin_process` · `broken_reference` · `missing_document` · `undocumented_system` · `undefined_acronym` · `stale_document` · `partly_read` · `duplicate_process` · `conflicting_numbers`
 
 ### Checking documents in CI
 
@@ -288,7 +288,7 @@ docreverse_project/
 │   ├── ingest/           text, html, office (docx/pptx/xlsx), other (csv/pdf/eml)
 │   └── extract/          entities, context, relations, processes, rules, facts
 ├── eval/                 labelled documents and the accuracy script
-├── tests/                103 tests and Office-file builders
+├── tests/                107 tests and Office-file builders
 ├── sample_docs/          fictional company documents with planted problems
 ├── scripts/make_samples.py
 ├── .github/workflows/    runs the tests on Linux and Windows, lint and coverage
@@ -303,21 +303,25 @@ For a plain-language explanation, read the [project report](docs/Project_Report.
 python -m unittest discover -s tests -t .
 ```
 
-The 103 tests cover extraction, the file loaders, every command, the web API (including its security checks), the accuracy scorer and end-to-end runs over the sample documents. GitHub Actions runs them on Linux and Windows, plus lint (`ruff`), a coverage floor, and a check that the published accuracy figures match the code.
+The 107 tests cover extraction, the file loaders, every command, the web API (including its security checks), the accuracy scorer and end-to-end runs over the sample documents. GitHub Actions runs them on Linux and Windows, plus lint (`ruff`), a coverage floor, and a check that the published accuracy figures match the code.
 
 ## Accuracy
 
-Measured on six documents (warehouse, clinic, data breach, hiring, month-end close, field service) that were written,
-labelled and committed **before** the extraction engine was rewritten.
+Measured on eight documents (factory, company cards, severe weather, grants, access control, school kitchens, a release
+meeting, building maintenance) that were written, labelled and committed **before** the current rules. They include
+tables, legal wording, an e-mail, minutes and wrapped lines.
 
-| Relations between entities | Precision | Recall | F1 |
+| Relations between entities, same eight documents | Precision | Recall | F1 |
 |---|---|---|---|
-| Old engine: text between neighbouring names | 76% | 28% | 41% |
-| **Current engine: verb events and document context** | **94%** | **81%** | **87%** |
+| 1.1: text between neighbouring names | 73% | 15% | 24% |
+| 1.3: verb events and document context | 86% | 44% | 58% |
+| **1.4: more sentence patterns, tables, pronouns** | **94%** | **76%** | **84%** |
 
-Entities (name and kind) went from 73% to 94% F1. The remaining errors are listed, unfixed, in [eval/RESULTS.md](eval/RESULTS.md):
-fixing them would turn the test into training data. The set is small (79 relations, 99 entities) and synthetic, and has the
-same author as the rules, so expect lower figures on real company documents. Method and labelling rules: [eval/](eval/README.md).
+Entities (name and kind) went from 78% to 91% F1. Version 1.3 had scored 81% recall on an earlier, easier set of six
+documents; the harder set showed that figure was too kind. The remaining errors are listed, unfixed, in
+[eval/RESULTS.md](eval/RESULTS.md): fixing them would turn the test into training data. The set is small (109 relations,
+115 entities) and synthetic, and has the same author as the rules, so expect lower figures on real company documents.
+Method and labelling rules: [eval/](eval/README.md).
 
 ```bash
 python eval/evaluate.py --write

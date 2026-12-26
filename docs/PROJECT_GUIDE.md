@@ -60,7 +60,7 @@ docreverse/
   qa.py             retrieval + graph facts -> answer
   snapshot.py       the web interface as static files
   llm.py / redact.py optional LLM calls; PII/secret redaction before anything leaves the machine
-tests/              103 unit/integration tests (stdlib unittest) + Office-file builders
+tests/              107 unit/integration tests (stdlib unittest) + Office-file builders
 sample_docs/        fictional company corpus with deliberately planted problems
 scripts/make_samples.py   writes the .docx/.xlsx/.pptx samples
 ```

@@ -116,6 +116,10 @@ class Analyzer:
             if len(p["steps"]) < 3:
                 out.append(Finding("info", "thin_process", f"Process '{p['name']}' has only {len(p['steps'])} step(s); detail may be missing.", [doc]))
 
+        for d in self.m.docs.values():
+            if d["metadata"].get("partly read"):
+                out.append(Finding("warn", "partly_read", f"Only part of {self.m.doc_label(d['id'])} was read: {d['metadata']['partly read']}.", []))
+
         by_code = {d["doc_code"] for d in self.m.docs.values() if d.get("doc_code")}
         titles = [norm_key(d["title"]) for d in self.m.docs.values()]
         seen = set()

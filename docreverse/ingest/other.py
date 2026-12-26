@@ -19,7 +19,7 @@ from .html import parse_html
 from .text import parse_plaintext
 
 
-def load_csv(path: Path, max_rows: int = 1000) -> Tuple[List[Block], Dict[str, str]]:
+def load_csv(path: Path, max_rows: int = 5000) -> Tuple[List[Block], Dict[str, str]]:
     raw = decode(path.read_bytes())
     try:
         dialect = csv.Sniffer().sniff(raw[:4096], delimiters=",;\t|")
@@ -35,7 +35,7 @@ def load_csv(path: Path, max_rows: int = 1000) -> Tuple[List[Block], Dict[str, s
         parts = [f"{h}: {v.strip()}" for h, v in zip(header, r) if v.strip()]
         if parts:
             blocks.append(Block("table_row", "; ".join(parts)))
-    return blocks, {}
+    return blocks, ({"partly read": f"{max_rows:,} of {len(rows) - 1:,} rows"} if len(rows) - 1 > max_rows else {})
 
 
 def _strip_repeated_lines(pages: List[str]) -> List[str]:

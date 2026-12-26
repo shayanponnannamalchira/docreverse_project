@@ -15,7 +15,7 @@ from docreverse.pipeline import analyse_document, ingest
 from docreverse.report import build_report
 from docreverse.store import Store
 from docreverse.textutil import jaccard, split_sentences
-from tests.office_fixtures import make_pptx
+from tests.office_fixtures import make_pptx, make_xlsx
 
 APPROVES = ("Finance Manager", "approves", "Expense Report")
 W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
@@ -118,6 +118,29 @@ class MessyFileTests(Base):
     def test_office_file_that_unpacks_to_a_huge_size_is_refused(self):
         with mock.patch("docreverse.ingest.office.MAX_UNPACKED", 10), self.assertRaisesRegex(LoaderError, "too large"):
             self.docx("<w:p/>")
+
+    def test_long_spreadsheet_says_how_much_was_read(self):
+        d = self.load("a.csv", "Item,Qty\n" + "".join(f"Bolt {i},{i}\n" for i in range(5100)))
+        self.assertEqual(d.metadata["partly read"], "5,000 of 5,100 rows")
+        (self.dir / "m").mkdir()
+        (self.dir / "a.csv").rename(self.dir / "m" / "a.csv")
+        store = Store(":memory:")
+        self.addCleanup(store.close)
+        ingest([str(self.dir / "m")], store, Config(), log=lambda *_: None)
+        self.assertIn("partly_read", {f.kind for f in Analyzer(Model(store)).gaps()})
+
+    def test_excel_dates_are_dates(self):
+        p = self.dir / "a.xlsx"
+        make_xlsx(p, "Reviews", [["Policy", "Reviewed", "Pages"], ["Travel", 46083, 46083]], {})
+        ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
+        with zipfile.ZipFile(p) as z:
+            parts = {n: z.read(n) for n in z.namelist()}
+        parts["xl/styles.xml"] = (f'<styleSheet {ns}><numFmts><numFmt numFmtId="170" formatCode="dd/mm/yyyy"/></numFmts>'
+                                  '<cellXfs><xf numFmtId="0"/><xf numFmtId="170"/></cellXfs></styleSheet>').encode()
+        with zipfile.ZipFile(p, "w") as z:
+            for n, raw in parts.items():
+                z.writestr(n, raw.replace(b'<c r="B2">', b'<c r="B2" s="1">'))
+        self.assertIn("Policy: Travel; Reviewed: 2026-03-02; Pages: 46083", load_document(p).text)
 
     def test_text_without_full_stops_is_cut_without_losing_words(self):
         text = "The Finance Manager approves the Travel Request and " * 200

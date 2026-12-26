@@ -10,8 +10,9 @@ import posixpath
 import re
 import xml.etree.ElementTree as ET
 import zipfile
+from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Set, Tuple
 
 from ..models import Block
 from .errors import LoaderError
@@ -243,7 +244,26 @@ def _col_row(ref: str) -> Tuple[str, int]:
     return (m.group(1), int(m.group(2))) if m else ("", 0)
 
 
-def load_xlsx(path: Path, max_rows: int = 500, max_formulas: int = 300) -> Tuple[List[Block], Dict[str, str]]:
+def _date_styles(z: zipfile.ZipFile) -> Set[int]:
+    """Cell styles that show a number as a date. Excel stores 2 March 2026 as 46083."""
+    root = _read_xml(z, "xl/styles.xml")
+    if root is None:
+        return set()
+    custom = {int(n.get("numFmtId", "0")) for n in root.iter(M + "numFmt")
+              if re.search(r"[yd]", re.sub(r'"[^"]*"|\[[^\]]*\]|\\.', "", n.get("formatCode", "")), re.I)}
+    xfs = root.find(M + "cellXfs")
+    ids = [int(x.get("numFmtId", "0")) for x in (xfs if xfs is not None else [])]
+    return {i for i, n in enumerate(ids) if 14 <= n <= 17 or n == 22 or n in custom}
+
+
+def _as_date(value: str, epoch: datetime) -> str:
+    try:
+        return (epoch + timedelta(days=int(float(value)))).strftime("%Y-%m-%d")
+    except (ValueError, OverflowError):
+        return value
+
+
+def load_xlsx(path: Path, max_rows: int = 5000, max_formulas: int = 2000) -> Tuple[List[Block], Dict[str, str]]:
     blocks: List[Block] = []
     with _open(path) as z:
         shared: List[str] = []
@@ -262,6 +282,10 @@ def load_xlsx(path: Path, max_rows: int = 500, max_formulas: int = 300) -> Tuple
         if wb is not None:
             for sh in wb.iter(M + "sheet"):
                 sheets.append((sh.get("name", "Sheet"), targets.get(sh.get(R + "id"), "")))
+        dates = _date_styles(z)
+        props = wb.find(M + "workbookPr") if wb is not None else None
+        epoch = datetime(1904, 1, 1) if props is not None and props.get("date1904") in ("1", "true") else datetime(1899, 12, 30)
+        cut: List[str] = []
         for sheet_name, target in sheets:
             root = _read_xml(z, target)
             if root is None:
@@ -277,6 +301,8 @@ def load_xlsx(path: Path, max_rows: int = 500, max_formulas: int = 300) -> Tuple
                     val = "".join(t.text or "" for t in c.iter(M + "t"))
                 else:
                     val = v.text if v is not None and v.text is not None else ""
+                    if val and ctype == "n" and int(c.get("s", "0")) in dates:
+                        val = _as_date(val, epoch)
                 if val != "":
                     grid[ref] = val
                 if f is not None and f.text:
@@ -294,6 +320,10 @@ def load_xlsx(path: Path, max_rows: int = 500, max_formulas: int = 300) -> Tuple
                     parts = [f"{header_row.get(c, c)}: {cells[c]}" for c in sorted(cells, key=lambda c: (len(c), c)) if cells[c]]
                     if parts:
                         blocks.append(Block("table_row", "; ".join(parts)))
+            if len(ordered_rows) - 1 > max_rows:
+                cut.append(f"{max_rows:,} of {len(ordered_rows) - 1:,} rows in sheet {sheet_name}")
+            if len(formulas) > max_formulas:
+                cut.append(f"{max_formulas:,} of {len(formulas):,} formulas in sheet {sheet_name}")
             col_header = {c: v for c, v in (rows[ordered_rows[0]].items() if ordered_rows else [])}
             for ref, formula in formulas[:max_formulas]:
                 col, row = _col_row(ref)
@@ -302,4 +332,6 @@ def load_xlsx(path: Path, max_rows: int = 500, max_formulas: int = 300) -> Tuple
                 tag = " / ".join(x for x in (label, hdr) if x)
                 blocks.append(Block("formula", f"{sheet_name}!{ref}{f' ({tag})' if tag else ''} = {formula}"))
         meta = _core_properties(z)
+        if cut:
+            meta["partly read"] = ", ".join(cut)
     return blocks, meta

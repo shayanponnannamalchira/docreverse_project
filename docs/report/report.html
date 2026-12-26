@@ -95,7 +95,7 @@ ul { padding-left: 4.4mm; } li + li { margin-top: 1.4mm; } ul li::marker { color
 
 <section class="page cover">
   <div class="name">DocReverse</div>
-  <div class="what">Project report, version 1.3</div>
+  <div class="what">Project report, version 1.4</div>
   <div class="parse" data-lift="46" data-links="e>r:creates e>c:uses">
     <span class="n role" id="e">Employee</span> creates the <span class="n artifact" id="r">Expense Report</span><br>in <span class="n system" id="c">Concur</span> and attaches all receipts.
   </div>
@@ -125,8 +125,8 @@ ul { padding-left: 4.4mm; } li + li { margin-top: 1.4mm; } ul li::marker { color
     <tr><td>Three documents not reviewed for over a year</td><td>Stale documents, with their age in days</td></tr>
     <tr><td>Okta, SAP and ServiceNow used but never described</td><td>Undocumented systems</td></tr>
   </table>
-  <h3 class="has-note"><span class="note">Counts from running version 1.3 on the sample folder.</span>What it rebuilt</h3>
-  <p>From the same nine files, in seven formats, it recovered 6 processes with their steps and owners, 50 relations and 11 rules, and joined them into a graph of 78 points and 99 connections. Asked what depends on SAP, the graph answers with three groups of people and two processes: expense reimbursement and vendor onboarding.</p>
+  <h3 class="has-note"><span class="note">Counts from running version 1.4 on the sample folder.</span>What it rebuilt</h3>
+  <p>From the same nine files, in seven formats, it recovered 6 processes with their steps and owners, 51 relations and 11 rules, and joined them into a graph of 79 points and 100 connections. Asked what depends on SAP, the graph answers with three groups of people and two processes: expense reimbursement and vendor onboarding.</p>
   <div class="folio"><span>DocReverse project report</span><span>2</span></div>
 </section>
 
@@ -146,28 +146,29 @@ ul { padding-left: 4.4mm; } li + li { margin-top: 1.4mm; } ul li::marker { color
     <span class="n role" id="lm">Line Manager</span> reviews <span class="n artifact" id="cl">the claim</span> and approves <span class="n artifact" id="it">it</span> within 5 business days.
   </div>
   <p class="has-note" style="margin-top:4mm"><span class="note">“The claim” is the Expense Claim named earlier in the document.</span>Verbs carry the meaning. The program finds each verb it knows, then works out who acts and on what. “Approves” has no subject of its own, so it takes the Line Manager from the first half. “It” is traced back to the claim. A passive sentence is turned around, and a negated one (“must not be approved by”) yields nothing.</p>
-  <p>Names are learned from use. No word list contains “Budget Holder”, but whoever approves something is a person, and what follows “deployed using” is a tool. One clear sentence is enough to recognise that name in the rest of the document.</p>
+  <p>Names are learned from use. No word list contains “Grants Convenor”, but whoever approves something is a person, and what follows “deployed using” is a tool. One clear sentence is enough to recognise that name in the rest of the document.</p>
   <div class="folio"><span>DocReverse project report</span><span>3</span></div>
 </section>
 
 <section class="page">
-  <h2>Nearly three times the relations found, and fewer wrong ones</h2>
-  <p>The first version compared the words between two neighbouring names. On new documents it missed most relations. The extraction engine was rewritten around verbs, and measured again on the same documents.</p>
-  <svg class="chart" viewBox="0 0 680 262" role="img" aria-label="Relations found: 28 percent before, 81 percent after. Relations correct: 76 percent before, 94 percent after.">
+  <h2>Each version finds more, and more of it is right</h2>
+  <p>The first version compared the words between two neighbouring names. Version 1.3 was rebuilt around verbs. Version 1.4 adds the ways real documents put things: tables, clauses with “who” and “which”, duties written as nouns, and “she” or “they”. All three were run on the same eight documents.</p>
+  <svg class="chart" viewBox="0 0 680 250" role="img" aria-label="Relations found: 15, 44 and 76 percent in versions 1.1, 1.3 and 1.4. Relations correct: 73, 86 and 94 percent.">
     <g id="bars"></g>
   </svg>
   <table>
-    <tr><th>On the held-out documents</th><th>Before</th><th>After</th></tr>
-    <tr><td>Relations found, of 79 labelled (recall)</td><td>22, or 28%</td><td>64, or 81%</td></tr>
-    <tr><td>Relations reported that were right (precision)</td><td>22 of 29, or 76%</td><td>64 of 68, or 94%</td></tr>
-    <tr><td>Both combined (F1)</td><td>41%</td><td>87%</td></tr>
-    <tr><td>Names and their kinds (F1)</td><td>73%</td><td>94%</td></tr>
+    <tr><th>On the held-out documents</th><th>1.1</th><th>1.3</th><th>1.4</th></tr>
+    <tr><td>Relations found, of 109 labelled (recall)</td><td>16, or 15%</td><td>48, or 44%</td><td>83, or 76%</td></tr>
+    <tr><td>Relations reported that were right (precision)</td><td>16 of 22, or 73%</td><td>48 of 56, or 86%</td><td>83 of 88, or 94%</td></tr>
+    <tr><td>Both combined (F1)</td><td>24%</td><td>58%</td><td>84%</td></tr>
+    <tr><td>Names and their kinds (F1)</td><td>78%</td><td>89%</td><td>91%</td></tr>
   </table>
 
   <h3 class="has-note"><span class="note">The order of work can be checked in the Git history.</span>How it was measured</h3>
-  <p>Six documents from other fields (a warehouse, a clinic, a data breach, hiring, month-end closing, field service) were written and labelled before the engine was changed. Only their total scores were looked at until the new engine was finished. The errors that remain are published and deliberately left unfixed, because fixing them would turn the test into training material. Version 1.3 changed how files are read, and the scores stayed the same.</p>
+  <p>Eight documents, from a factory procedure to meeting minutes, were written and labelled before the rules were changed. Their errors were not looked at until the new rules were finished, and are left unfixed: fixing them would turn the test into training material.</p>
+  <p>Version 1.3 had scored 81% recall on an earlier, plainer set. The harder one brought that down to 44%, which showed where to work next.</p>
   <h3>What these figures do not show</h3>
-  <p>The documents are synthetic, short and clean, and come from the same author as the rules. Real company documents are longer and messier, and results on them will be lower. Measuring that is the most important next step.</p>
+  <p>The documents are synthetic and short, and their author also wrote the rules. Results on real company documents will be lower. Measuring that is the most important next step.</p>
   <div class="folio"><span>DocReverse project report</span><span>4</span></div>
 </section>
 
@@ -191,7 +192,7 @@ ul { padding-left: 4.4mm; } li + li { margin-top: 1.4mm; } ul li::marker { color
   </table>
 
   <h3 class="has-note"><span class="note">Each fault now has a test that fails if it returns.</span>Faults found with untidy files</h3>
-  <p>Clean samples hid several faults. Files written the way people really write them brought these out, and version 1.3 fixes them.</p>
+  <p>Clean samples hid several faults. Files written the way people really write them brought these out. Versions 1.3 and 1.4 fix them.</p>
   <table>
     <tr><th>Fault</th><th>Now</th></tr>
     <tr><td>Section titles numbered 1, 2, 3 were reported as a process</td><td>Recognised as headings</td></tr>
@@ -200,10 +201,11 @@ ul { padding-left: 4.4mm; } li + li { margin-top: 1.4mm; } ul li::marker { color
     <tr><td>Files saved as UTF-16 or Windows-1252 turned into noise</td><td>Encoding is detected</td></tr>
     <tr><td>Slides were read in the order they were made</td><td>Read in the order they are shown</td></tr>
     <tr><td>Responsibility tables gave no relations</td><td>Read across the row</td></tr>
+    <tr><td>Long spreadsheets were cut off at 500 rows without a word</td><td>5,000 rows are read, and a cut is reported</td></tr>
     <tr><td>Numbers beyond the first 800 of a kind were never compared</td><td>All are compared, using an index</td></tr>
   </table>
   <h3>Testing</h3>
-  <p>@TESTS@ automated tests cover extraction, every file reader, every command, the web interface and its security checks. GitHub runs them on Linux and Windows, with a style check, a minimum for test coverage, and a check that the published accuracy matches the code. Reading and indexing 500 short documents takes about 7 seconds on a laptop.</p>
+  <p>@TESTS@ automated tests cover extraction, every file reader, every command, the web interface and its security checks. GitHub runs them on Linux and Windows, with a style check, a minimum for test coverage, and a check that the published accuracy matches the code. Reading and indexing 500 short documents takes about 8 seconds on a laptop.</p>
   <div class="folio"><span>DocReverse project report</span><span>6</span></div>
 </section>
 
@@ -231,7 +233,7 @@ python -m docreverse compare old/ new/         shows what changed between versio
   <h3>Limits</h3>
   <ul>
     <li>It matches patterns and does not understand meaning. Some relations are missed and some are wrong, which is why the evidence is always shown.</li>
-    <li>Everyday words for people, such as “the patient” or “the carrier”, need a small vocabulary file.</li>
+    <li>Unusual job titles and product names may need a small vocabulary file.</li>
     <li>Conflicts worded very differently are missed, and similar sentences can raise a false alarm.</li>
     <li>English only. Scanned pages need text recognition first.</li>
     <li>Documents say what should happen, not what people do.</li>
@@ -283,15 +285,15 @@ function drawLinks() {
 }
 function drawBars() {
   const g = document.getElementById("bars"), W = 440, X = 170;
-  [["Relations found", 28, 81], ["Relations correct", 76, 94]].forEach(([name, before, after], i) => {
-    const y = 18 + i * 122;
-    make(g, "text", { x: 0, y: y + 20, "font-size": 15, "font-weight": 600, fill: "#15232c" }, name);
-    [[before, "#b9c6cd", "before"], [after, "#136f8a", "after"]].forEach(([v, fill, when], k) => {
-      const yy = y + k * 40;
-      make(g, "rect", { x: X, y: yy, width: W, height: 32, fill: "#eef3f5" });
-      make(g, "rect", { x: X, y: yy, width: W * v / 100, height: 32, fill });
-      make(g, "text", { x: X + 10, y: yy + 21, "font-size": 13, fill: k ? "#fff" : "#15232c" }, when);
-      make(g, "text", { x: X + W + 14, y: yy + 23, "font-size": 19, fill: "#15232c" }, v + "%");
+  [["Relations found", [15, 44, 76]], ["Relations correct", [73, 86, 94]]].forEach(([name, values], i) => {
+    const y = 8 + i * 124;
+    make(g, "text", { x: 0, y: y + 19, "font-size": 15, "font-weight": 600, fill: "#15232c" }, name);
+    values.forEach((v, k) => {
+      const yy = y + k * 34, last = k === 2;
+      make(g, "rect", { x: X, y: yy, width: W, height: 28, fill: "#eef3f5" });
+      make(g, "rect", { x: X, y: yy, width: W * v / 100, height: 28, fill: ["#cbd6dc", "#9fb3bd", "#136f8a"][k] });
+      make(g, "text", { x: X + 10, y: yy + 19, "font-size": 13, fill: last ? "#fff" : "#15232c" }, ["1.1", "1.3", "1.4"][k]);
+      make(g, "text", { x: X + W + 14, y: yy + 21, "font-size": 18, fill: "#15232c" }, v + "%");
     });
   });
 }

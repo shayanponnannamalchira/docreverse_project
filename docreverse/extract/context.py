@@ -2,7 +2,7 @@
 
 Two things need more than one sentence:
 
-* **Names outside the vocabulary.** No word list contains "Budget Holder" or "GitHub Actions", but the way a document
+* **Names outside the vocabulary.** No word list contains "Grants Convenor" or "GitHub Actions", but the way a document
   uses a name gives its kind away: the subject of "approves" is a person, what follows "deployed using" is a tool.
   `learn_names` collects such clues over the document and lets the majority decide.
 * **References back.** "The request", "it" and "them" stand for something named earlier. `resolve_references` adds a

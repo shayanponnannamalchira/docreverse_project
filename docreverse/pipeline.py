@@ -178,4 +178,6 @@ def ingest(paths: Iterable[str], store: Store, cfg: Config, gaz: Optional[Gazett
         stats["updated" if existing else "added"] += 1
         log(f"  + {f}  [{doc.doc_type}] {len(doc.sections)} sections, {len(ex.processes)} processes, "
             f"{len(ex.relations)} relations, {len(ex.rules)} rules{extra}")
+        if doc.metadata.get("partly read"):
+            log(f"    only partly read: {doc.metadata['partly read']}")
     return stats
