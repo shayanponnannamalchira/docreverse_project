@@ -4,7 +4,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import List
 
-from .analyze import Analyzer
 from .llm import ANSWER_SYSTEM, LLM
 from .model import Model
 from .textutil import content_words, has_term, norm_key, shorten

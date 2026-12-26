@@ -1,12 +1,12 @@
 # How the organisation works - reverse-engineered from documents
 
-_Generated 2026-12-15 09:45 by DocReverse. Everything below was extracted automatically; treat it as a map to verify, not as ground truth._
+_Generated 2026-12-26 21:34 by DocReverse. Everything below was extracted automatically; treat it as a map to verify, not as ground truth._
 
 ## 1. Corpus overview
 
 - **9 documents**, 27 sections (1 policy, 4 sop, 1 runbook, 2 spreadsheet, 1 presentation)
-- **6 processes**, 33 relations, 11 rules, 2 glossary terms
-- Knowledge graph: 73 nodes (24 role, 14 team, 16 artifact, 8 system, 6 process, 5 document), 80 edges
+- **6 processes**, 50 relations, 11 rules, 2 glossary terms
+- Knowledge graph: 78 nodes (24 role, 11 team, 23 artifact, 9 system, 6 process, 5 document), 99 edges
 
 ## 2. Document inventory
 
@@ -53,7 +53,7 @@ flowchart TD
 - Source: HR-201 Employee Onboarding Procedure > Steps
 - Owner: HR Operations Manager (stated)
 - Systems: Okta, Workday
-- Roles involved: Employee, HR, Hiring Manager, IT Service Desk, Recruiter
+- Roles involved: Employee, HR, HR Business Partner, Hiring Manager, IT Service Desk, Recruiter
 
 ```mermaid
 flowchart TD
@@ -66,7 +66,7 @@ flowchart TD
   S3 --> S4
   S5["5. On the first day, the new Employee completes the Security Awareness Training. (Employee)"]
   S4 --> S5
-  S6["6. Finally, the HR Business Partner confirms that all onboarding tasks are comp…"]
+  S6["6. Finally, the HR Business Partner confirms that all onboarding tasks are comp… (HR Business Partner)"]
   S5 --> S6
 ```
 
@@ -75,7 +75,7 @@ flowchart TD
 3. Next, the IT Service Desk provisions a laptop and creates accounts in Okta. - *IT Service Desk* [Okta]
 4. After that, the Hiring Manager assigns an onboarding buddy. - *Hiring Manager*
 5. On the first day, the new Employee completes the Security Awareness Training. - *Employee*
-6. Finally, the HR Business Partner confirms that all onboarding tasks are complete within 30 days.
+6. Finally, the HR Business Partner confirms that all onboarding tasks are complete within 30 days. - *HR Business Partner*
 
 ### Expense Reimbursement SOP
 
@@ -108,13 +108,13 @@ flowchart TD
 4. **(decision)** If the claim is over $2,500, the Finance Manager must also approve it in Concur. - *Finance Manager* [Concur]
 5. Accounts Payable verifies the receipts and codes the expense in SAP. - *Accounts Payable* [SAP]
 6. Payroll Team schedules payment in the next payroll run. - *Payroll Team*
-7. Employee receives a confirmation email from Concur. - *Employee*
+7. Employee receives a confirmation email from Concur. - *Employee* [Concur]
 
 ### Severity 1 Response
 
 - Source: IT-310 Incident Response Runbook > Severity 1 Response
 - Owner: IT Service Desk Lead (stated)
-- Systems: Confluence
+- Systems: Confluence, Jira, PagerDuty
 - Roles involved: Communications Team, Customer, Engineer, Incident Commander, Security Team, VP of Engineering
 - Trigger: A Severity 1 incident is triggered when a customer-facing system is down.
 
@@ -133,9 +133,9 @@ flowchart TD
   S5 --> S6
 ```
 
-1. PagerDuty pages the on-call Engineer immediately. - *Engineer*
+1. PagerDuty pages the on-call Engineer immediately. - *Engineer* [PagerDuty]
 2. The on-call Engineer acknowledges the page within 15 minutes. - *Engineer*
-3. The Incident Commander opens a Jira ticket and starts a bridge call. - *Incident Commander*
+3. The Incident Commander opens a Jira ticket and starts a bridge call. - *Incident Commander* [Jira]
 4. The Incident Commander notifies the Security Team and the Communications Team. - *Incident Commander*
 5. **(decision)** If the outage lasts longer than 60 minutes, the Incident Commander escalates to the VP of Engineering. - *Incident Commander*
 6. After resolution, the on-call Engineer writes a Postmortem Report in Confluence within 5 business days. - *Engineer* [Confluence]
@@ -194,25 +194,64 @@ flowchart TD
 | Accounts Payable Supervisor | owns / is responsible for | Expense Reimbursement SOP |
 | Chief Financial Officer | approves | Vendor |
 | Employee | submits | Expense Report |
-| Employee | creates | Expense Report; Security Awareness Training |
+| Employee | creates | Expense Report; Security Awareness Training; Access Request |
+| Employee | sends / escalates to | Line Manager |
 | Engineer | creates | Postmortem Report |
-| Finance Manager | approves | claims over $2,500 |
-| HR | creates | Employee |
+| Engineering Manager | reviews/checks | Postmortem Report |
+| Finance Manager | approves | claims over $2,500; Expense Claim |
+| HR | creates | Employee Record |
 | HR Operations Manager | owns / is responsible for | Employee Onboarding Procedure |
+| IT Service Desk | creates | accounts; incident |
 | IT Service Desk | owns / is responsible for | production incidents |
 | IT Service Desk | sends / escalates to | Customer |
 | IT Service Desk Lead | owns / is responsible for | Severity 1 Response; Severity 2 Response |
 | Incident Commander | creates | Jira ticket |
-| Incident Commander | sends / escalates to | Security Team; VP of Engineering |
+| Incident Commander | triggers | bridge call |
+| Incident Commander | sends / escalates to | Security Team; Communications Team; VP of Engineering |
 | Legal Team | reviews/checks | Vendor Agreement |
-| Line Manager | approves | claims up to $2,500 |
-| Line Manager | reviews/checks | claim |
+| Line Manager | approves | claims up to $2,500; Expense Claim; Access Request |
+| Line Manager | reviews/checks | Expense Claim |
 | Line Manager | sends / escalates to | Employee |
-| Operations Team | owns / is responsible for | Vendor |
+| Operations Team | owns / is responsible for | Vendor Onboarding Process |
 | Procurement Manager | owns / is responsible for | Vendor Onboarding Process |
+| Recruiter | submits | Offer Letter |
 | Recruiter | sends / escalates to | HR |
 | Requester | submits | Vendor Application Form |
+| Requester | sends / escalates to | Procurement Team |
 | Security Manager | owns / is responsible for | Access Request Procedure |
+| Security Team | reviews/checks | Access Request |
+
+### Responsibility matrix
+
+| | Access Request Procedure | Employee Onboarding Procedure | Expense Reimbursement SOP | Severity 1 Response | Severity 2 Response | Vendor Onboarding Process |
+|---|---|---|---|---|---|---|
+| Employee | R | R | R |  |  |  |
+| IT Service Desk | R | R |  |  | R |  |
+| Engineer |  |  |  | R | R |  |
+| IT Service Desk Lead |  |  |  | A | A |  |
+| Line Manager | C |  | C |  |  |  |
+| Security Team | R |  |  | I |  |  |
+| Accounts Payable |  |  | R |  |  |  |
+| Accounts Payable Supervisor |  |  | A |  |  |  |
+| Chief Financial Officer |  |  |  |  |  | C |
+| Communications Team |  |  |  | I |  |  |
+| Customer |  |  |  |  | I |  |
+| Finance Manager |  |  | C |  |  |  |
+| HR |  | R |  |  |  |  |
+| HR Business Partner |  | R |  |  |  |  |
+| HR Operations Manager |  | A |  |  |  |  |
+| Hiring Manager |  | R |  |  |  |  |
+| Incident Commander |  |  |  | R |  |  |
+| Legal Team |  |  |  |  |  | C |
+| Payroll Team |  |  | R |  |  |  |
+| Procurement Manager |  |  |  |  |  | A/R |
+| Procurement Team |  |  |  |  |  | R |
+| Recruiter |  | R |  |  |  |  |
+| Requester |  |  |  |  |  | R |
+| Security Manager | A |  |  |  |  |  |
+| VP of Engineering |  |  |  | I |  |  |
+
+R = carries out steps, A = owns the process, C = approves or reviews, I = is informed.
 
 ## 5. Systems map
 
@@ -220,23 +259,24 @@ flowchart TD
 |---|---|---|---|---|
 | Concur | 2 | Employee, Finance Manager, Line Manager | Expense Reimbursement SOP | yes |
 | Okta | 2 | IT Service Desk, Security Team | Access Request Procedure, Employee Onboarding Procedure | no |
-| SAP | 2 | Vendor | Expense Reimbursement SOP, Vendor Onboarding Process | no |
+| SAP | 2 | Accounts Payable, Procurement Manager, Procurement Team | Expense Reimbursement SOP, Vendor Onboarding Process | no |
 | ServiceNow | 2 | Employee, IT Service Desk | Access Request Procedure, Severity 2 Response | no |
 | Confluence | 1 | Engineer | Severity 1 Response | no |
-| PagerDuty | 1 | Engineer | - | no |
+| Jira | 1 | Engineer | Severity 1 Response | no |
+| PagerDuty | 1 | Engineer | Severity 1 Response | no |
 | SharePoint | 1 | - | - | no |
-| Workday | 1 | Employee | Employee Onboarding Procedure | no |
+| Workday | 1 | HR | Employee Onboarding Procedure | no |
 
 ## 6. Critical dependencies (largest downstream impact)
 
-- **Employee** (role): affects 5 downstream items, 3 of them processes
-- **IT Service Desk** (team): affects 5 downstream items, 3 of them processes
-- **Line Manager** (role): affects 5 downstream items, 2 of them processes
+- **Employee** (role): affects 7 downstream items, 3 of them processes
+- **IT Service Desk** (team): affects 7 downstream items, 3 of them processes
+- **Incident Commander** (role): affects 6 downstream items, 1 of them processes
+- **Line Manager** (role): affects 6 downstream items, 2 of them processes
+- **SAP** (system): affects 5 downstream items, 2 of them processes
 - **Concur** (system): affects 4 downstream items, 1 of them processes
-- **Incident Commander** (role): affects 4 downstream items, 1 of them processes
 - **Okta** (system): affects 4 downstream items, 2 of them processes
 - **ServiceNow** (system): affects 4 downstream items, 2 of them processes
-- **Chief Financial Officer** (role): affects 3 downstream items, 1 of them processes
 
 ## 7. Rules digest
 
@@ -275,9 +315,9 @@ flowchart TD
 - **[WARN] conflicting_numbers** - Possible conflict: 3 business days vs 5 business days in similar statements.
   - _FIN-101 Expense Policy: Managers must approve or reject a submitted claim within 3 business days._
   - _FIN-102 Expense Reimbursement SOP: Line Manager reviews the claim and approves it within 5 business days._
-- **[WARN] stale_document** - FIN-101 Expense Policy was last reviewed/dated 2024-02-15 (1034 days ago).
-- **[WARN] stale_document** - FIN-102 Expense Reimbursement SOP was last reviewed/dated 2023-01-10 (1435 days ago).
-- **[WARN] stale_document** - IT-310 Incident Response Runbook was last reviewed/dated 2025-06-01 (562 days ago).
+- **[WARN] stale_document** - FIN-101 Expense Policy was last reviewed/dated 2024-02-15 (1045 days ago).
+- **[WARN] stale_document** - FIN-102 Expense Reimbursement SOP was last reviewed/dated 2023-01-10 (1446 days ago).
+- **[WARN] stale_document** - IT-310 Incident Response Runbook was last reviewed/dated 2025-06-01 (573 days ago).
 - **[INFO] missing_document** - HR-201 Employee Onboarding Procedure cites 'Contractor Management Policy', which was not found among the ingested documents.
   - _Contractors do not follow this procedure; see the Contractor Management Policy._
 - **[INFO] undocumented_system** - System 'Okta' appears in 2 documents but no document or section describes it.
@@ -288,98 +328,107 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-  n0["Expense Report"]
-  n1[("Expense Reimbursement SOP")]
-  n2{{"Access Request Procedure"}}
-  n3{{"Employee Onboarding Procedure"}}
-  n4{{"Expense Reimbursement SOP"}}
-  n5{{"Severity 1 Response"}}
-  n6{{"Severity 2 Response"}}
-  n7{{"Vendor Onboarding Process"}}
-  n8(["Accounts Payable Supervisor"])
-  n9(["Chief Financial Officer"])
-  n10(["Customer"])
-  n11(["Employee"])
-  n12(["Engineer"])
-  n13(["Finance Manager"])
-  n14(["HR Operations Manager"])
+  n0["Access Request"]
+  n1["Expense Claim"]
+  n2["Expense Report"]
+  n3["Postmortem Report"]
+  n4{{"Access Request Procedure"}}
+  n5{{"Employee Onboarding Procedure"}}
+  n6{{"Expense Reimbursement SOP"}}
+  n7{{"Severity 1 Response"}}
+  n8{{"Severity 2 Response"}}
+  n9{{"Vendor Onboarding Process"}}
+  n10(["Chief Financial Officer"])
+  n11(["Customer"])
+  n12(["Employee"])
+  n13(["Engineer"])
+  n14(["Finance Manager"])
   n15(["Incident Commander"])
   n16(["IT Service Desk Lead"])
   n17(["Line Manager"])
   n18(["Procurement Manager"])
   n19(["Recruiter"])
   n20(["Requester"])
-  n21(["Vendor"])
-  n22(["VP of Engineering"])
-  n23[["Concur"]]
-  n24[["Confluence"]]
-  n25[["Okta"]]
+  n21(["VP of Engineering"])
+  n22[["Concur"]]
+  n23[["Jira"]]
+  n24[["Okta"]]
+  n25[["PagerDuty"]]
   n26[["SAP"]]
   n27[["ServiceNow"]]
   n28[["Workday"]]
   n29(["Accounts Payable"])
-  n30(["HR"])
-  n31(["IT Service Desk"])
-  n32(["Legal Team"])
-  n33(["Payroll Team"])
+  n30(["Communications Team"])
+  n31(["HR"])
+  n32(["IT Service Desk"])
+  n33(["Procurement Team"])
   n34(["Security Team"])
-  n11 -->|submits| n0
-  n11 -->|creates| n0
-  n11 -->|uses| n23
+  n12 -->|submits| n2
+  n12 -->|creates| n2
+  n12 -->|uses| n22
+  n12 -->|sends_to| n17
+  n17 -->|reviews| n1
+  n17 -->|approves| n1
+  n14 -->|approves| n1
+  n14 -->|uses| n22
+  n29 -->|uses| n26
+  n17 -->|sends_to| n12
+  n17 -->|uses| n22
+  n19 -->|sends_to| n31
+  n31 -->|uses| n28
+  n32 -->|uses| n24
+  n13 -->|uses| n25
   n13 -->|uses| n23
-  n17 -->|sends_to| n11
-  n17 -->|uses| n23
-  n19 -->|sends_to| n30
-  n30 -->|creates| n11
-  n11 -->|uses| n28
-  n31 -->|uses| n25
   n15 -->|sends_to| n34
-  n15 -->|sends_to| n22
-  n12 -->|uses| n24
-  n31 -->|uses| n27
-  n31 -->|sends_to| n10
-  n9 -->|approves| n21
-  n21 -->|uses| n26
-  n18 -->|reports_to| n9
-  n11 -->|uses| n27
-  n34 -->|uses| n25
-  n8 -->|responsible_for| n4
-  n29 -->|involved_in| n4
-  n11 -->|involved_in| n4
-  n13 -->|involved_in| n4
-  n17 -->|involved_in| n4
-  n33 -->|involved_in| n4
-  n4 -->|uses| n23
-  n4 -->|uses| n26
-  n14 -->|responsible_for| n3
-  n11 -->|involved_in| n3
-  n30 -->|involved_in| n3
-  n31 -->|involved_in| n3
-  n19 -->|involved_in| n3
-  n3 -->|uses| n25
-  n3 -->|uses| n28
-  n16 -->|responsible_for| n5
-  n10 -->|involved_in| n5
-  n12 -->|involved_in| n5
-  n15 -->|involved_in| n5
-  n34 -->|involved_in| n5
-  n22 -->|involved_in| n5
-  n5 -->|uses| n24
-  n16 -->|responsible_for| n6
-  n10 -->|involved_in| n6
+  n15 -->|sends_to| n30
+  n15 -->|sends_to| n21
+  n13 -->|creates| n3
+  n32 -->|uses| n27
+  n32 -->|sends_to| n11
+  n20 -->|sends_to| n33
+  n33 -->|uses| n26
+  n18 -->|uses| n26
+  n18 -->|reports_to| n10
+  n12 -->|creates| n0
+  n12 -->|uses| n27
+  n17 -->|approves| n0
+  n34 -->|reviews| n0
+  n34 -->|uses| n24
+  n29 -->|involved_in| n6
   n12 -->|involved_in| n6
-  n31 -->|involved_in| n6
-  n6 -->|uses| n27
-  n18 -->|responsible_for| n7
-  n9 -->|involved_in| n7
-  n32 -->|involved_in| n7
-  n20 -->|involved_in| n7
+  n14 -->|involved_in| n6
+  n17 -->|involved_in| n6
+  n6 -->|uses| n22
+  n6 -->|uses| n26
+  n12 -->|involved_in| n5
+  n31 -->|involved_in| n5
+  n32 -->|involved_in| n5
+  n19 -->|involved_in| n5
+  n5 -->|uses| n24
+  n5 -->|uses| n28
+  n16 -->|responsible_for| n7
+  n30 -->|involved_in| n7
+  n11 -->|involved_in| n7
+  n13 -->|involved_in| n7
+  n15 -->|involved_in| n7
+  n34 -->|involved_in| n7
   n21 -->|involved_in| n7
-  n7 -->|uses| n26
-  n11 -->|involved_in| n2
-  n31 -->|involved_in| n2
-  n17 -->|involved_in| n2
-  n34 -->|involved_in| n2
-  n2 -->|uses| n25
-  n2 -->|uses| n27
+  n7 -->|uses| n23
+  n7 -->|uses| n25
+  n16 -->|responsible_for| n8
+  n11 -->|involved_in| n8
+  n13 -->|involved_in| n8
+  n32 -->|involved_in| n8
+  n8 -->|uses| n27
+  n18 -->|responsible_for| n9
+  n10 -->|involved_in| n9
+  n33 -->|involved_in| n9
+  n20 -->|involved_in| n9
+  n9 -->|uses| n26
+  n12 -->|involved_in| n4
+  n32 -->|involved_in| n4
+  n17 -->|involved_in| n4
+  n34 -->|involved_in| n4
+  n4 -->|uses| n24
+  n4 -->|uses| n27
 ```

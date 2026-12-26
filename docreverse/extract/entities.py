@@ -109,7 +109,7 @@ LOW_ARTIFACT_RE = re.compile(
     rf"\b(?:the|a|an|your|their|each|every|any|this|that|completed|signed)\s+((?:[a-z]+\s){{1,2}}(?:{_LOW_ARTIFACT}))s?\b")
 _NOISE_PREFIX = {"submitted", "the", "a", "an", "our", "your", "their", "to", "by", "following", "attached", "relevant", "approved", "same", "original", "new", "other", "applicable",
                  "responsible", "assigned", "designated", "such", "above", "below", "required", "necessary",
-                 "completed", "signed", "relevant", "this", "that", "next", "previous", "first", "second", "final",
+                 "completed", "signed", "this", "that", "next", "previous", "first", "second", "final",
                  "initial", "separate", "single", "its", "his", "her", "own", "only", "whole", "entire", "main"}
 
 SYS_NOUN_RE = re.compile(

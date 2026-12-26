@@ -379,7 +379,7 @@ class _Sentence:
             verb_at, who = next(((at, w) for at, w in reversed(self.actors) if at < s.start), (-1, []))
             if verb_at >= pos and not (passive and passive[-1].start > verb_at) and not (opener and opener[0].start > verb_at):
                 actor = [x for x in who if x.kind in PEOPLE]
-            tail = re.search(rf"\b(\w+)\s+(?:the\s+)?(?:\x01+\s+(?:and|or)\s+(?:the\s+)?)?$", self.text[:s.start])
+            tail = re.search(r"\b(\w+)\s+(?:the\s+)?(?:\x01+\s+(?:and|or)\s+(?:the\s+)?)?$", self.text[:s.start])
             word = tail.group(1).lower() if tail else ""
             moved = word == "to" and re.search(r"\b(?:upload|post|save|export|publish|add|copy|move|log)\w*\b[^,;]*$", self.text[:s.start], re.I)
             if actor and (word in _PLACE or moved):

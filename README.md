@@ -11,12 +11,19 @@ DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages 
 
 ![Overview page: counts, problems found with their evidence, and the items with the biggest knock-on effect](docs/images/overview.png)
 
-- **Web interface and command line**, both over the same engine.
-- Runs **locally** on the Python standard library. No packages to install, no cloud, no API key needed.
+| | |
+|---|---|
+| **Accuracy** | 94% precision, 81% recall on relations in six held-out synthetic documents, up from 76% / 28% before the engine was rewritten. [How it was measured](#accuracy) |
+| **Speed** | 500 short documents read and indexed in about 6 seconds on a laptop |
+| **Dependencies** | None. Python standard library only: own parsers for Word, Excel and PowerPoint, own graph, own web server |
+| **Quality** | 85 tests, lint and coverage checks, on Linux and Windows |
+
+- **Finds problems, with proof:** contradicting deadlines, processes without an owner, references to missing documents. Every finding quotes the sentence it came from.
+- **Knowledge graph:** ask what breaks if SAP goes down, or who depends on the Line Manager.
+- **Responsibility matrix (RACI)** worked out from the text, as a page, Markdown or CSV.
+- **Compare two versions** of a policy and see what changed in the way of working, not in the wording.
+- **Private:** runs on your machine, no account, no API key. An AI layer is optional and redacts sensitive data first.
 - Reads `.txt .md .rst .log .html .csv .docx .xlsx .pptx .eml .pdf`
-- Builds a **knowledge graph** you can query, trace and export.
-- Every finding keeps the **sentence it came from**, so it can be checked.
-- Optional AI layer for written answers, with sensitive data redacted first.
 
 ## Contents
 
@@ -34,6 +41,7 @@ DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages 
 - [Testing](#testing)
 - [Accuracy](#accuracy)
 - [Limitations](#limitations)
+- [Design decisions](#design-decisions)
 - [Privacy](#privacy)
 - [Extending](#extending)
 - [Roadmap](#roadmap)
@@ -117,9 +125,21 @@ python -m docreverse explain "Line Manager"
 python -m docreverse impact Concur
 python -m docreverse impact "Expense Reimbursement SOP" --direction up
 python -m docreverse gaps
+python -m docreverse raci
 python -m docreverse ask "who approves expense claims over 2500"
 python -m docreverse report --out out/report.md
 python -m docreverse graph --format mermaid --out out/graph.mmd
+```
+
+Compare two versions of the documents (output abridged):
+
+```text
+$ python -m docreverse compare policies-2025/ policies-2026/
+~ rule     [FIN-101 Expense Policy] Receipts are mandatory for any expense over $50.
+             was: Receipts are mandatory for any expense over $25.
+~ owner    [Expense Reimbursement SOP] Finance Operations Lead
+             was: Accounts Payable Supervisor
+- step     [Expense Reimbursement SOP] Payroll Team schedules payment in the next payroll run.
 ```
 
 Re-running `ingest` is incremental: unchanged files are skipped, unless the vocabulary file changed.
@@ -130,16 +150,21 @@ Re-running `ingest` is incremental: unchanged files are skipped, unless the voca
 |---|---|
 | **Overview** | Counts, the most serious problems, and what would cause the most disruption |
 | **Processes** | Each recovered process as a step-by-step flow with owner, people, systems and decisions |
+| **Responsibilities** | Who is responsible, accountable, consulted and informed in each process |
 | **Explore** | Interactive map. Pick a person, system or process to see what it affects, what it depends on and the sentences that say so |
 | **Issues** | Every gap and contradiction, with evidence |
 | **Ask** | Question in, facts and source passages out (or a written answer with the optional AI layer) |
 | **Documents** | Add files by drag and drop, or remove them |
 
+![Responsibility matrix: roles as rows, processes as columns](docs/images/raci.png)
+
 | Explore | Processes |
 |---|---|
-| ![Map with Concur selected, showing the roles and process that depend on it](docs/images/explore.png) | ![Severity 1 Response shown as six steps](docs/images/process.png) |
+| ![Map with Concur selected, showing the roles and process that depend on it](docs/images/explore.png) | ![Access Request Procedure shown as four steps](docs/images/process.png) |
 
 It has light and dark themes, works on narrow screens and by keyboard, and loads nothing from the internet. The server listens on `127.0.0.1` only and refuses requests from other websites.
+
+`python -m docreverse snapshot --out site` writes the same pages as static files: a read-only copy to share or host anywhere.
 
 ## Commands
 
@@ -151,7 +176,10 @@ It has light and dark themes, works on narrow screens and by keyboard, and loads
 | `processes` | List processes, or show one in full | `--show NAME` `--mermaid` |
 | `explain TOPIC` | Profile of a role, team, system, form or process | |
 | `impact TOPIC` | What is affected, or what it depends on | `--direction down\|up` `--depth N` |
-| `gaps` | List detected problems with evidence | `--stale-days N` |
+| `gaps` | List detected problems with evidence | `--stale-days N` `--format json` `--fail-on warn` |
+| `raci` | Responsibility matrix | `--format markdown\|csv\|json` `--out FILE` |
+| `compare OLD NEW` | What changed between two versions | `--format json` |
+| `snapshot` | Write the web interface as static files | `--out DIR` `--question TEXT` |
 | `ask QUESTION` | Answer a question from the documents | `--no-llm` |
 | `search QUERY` | Ranked full-text search | `-k N` |
 | `graph` | Export the knowledge graph | `--format mermaid\|dot\|json` `--max-nodes N` `--out FILE` |
@@ -162,6 +190,15 @@ Global option: `--db PATH` (or env var `DOCREVERSE_DB`) chooses the index file, 
 ### Problems it detects
 
 `ownerless_process` · `inferred_owner` · `thin_process` · `broken_reference` · `missing_document` · `undocumented_system` · `undefined_acronym` · `stale_document` · `duplicate_process` · `conflicting_numbers`
+
+### Checking documents in CI
+
+Keep policies in Git and let a pull request fail when it introduces a contradiction or a broken reference:
+
+```yaml
+- run: python -m docreverse ingest policies/
+- run: python -m docreverse gaps --fail-on warn
+```
 
 ## How it works
 
@@ -180,7 +217,7 @@ flowchart LR
 
 1. **Read.** Each loader turns a file into neutral blocks (headings, paragraphs, list items, table rows, formulas, comments). Word, PowerPoint and Excel are parsed straight from their XML. Excel formulas and Word reviewer comments are kept.
 2. **Structure.** Blocks are grouped into sections; the title, document code (such as `FIN-102`), document type and header fields (`Owner:`, `Last Reviewed:`) are found.
-3. **Extract.** Rule-based detection of four entity kinds (role, team, system, artifact), relations from the text between entities (passive voice, conjunctions and free-text objects handled), rules (must / must not / should / may), numbers with units, cross-references and glossary terms.
+3. **Extract.** Rule-based detection of four entity kinds (role, team, system, artifact), names learned from how the document uses them, relations from verb events (active and passive voice, shared subjects, "it" and "the request", negation), rules (must / must not / should / may), numbers with units, cross-references and glossary terms.
 4. **Recover processes.** Ordered steps become processes with an actor and systems per step, decision flags, and an owner marked *stated* or *inferred*.
 5. **Store and graph.** Everything goes into one SQLite file with full-text search (BM25), then into a graph with evidence on every edge.
 6. **Analyse.** Impact analysis treats *flow* edges (sends_to, approves, triggers...) as carrying impact forward and *dependency* edges (uses, depends_on, references...) as carrying it backward. People and teams are shown as affected but not chained through.
@@ -240,22 +277,25 @@ docreverse_project/
 │   ├── graph.py          knowledge graph, impact analysis, exports
 │   ├── analyze.py        overview, ownership, systems map, gap detectors
 │   ├── qa.py             retrieval + graph facts -> answer
+│   ├── raci.py           responsibility matrix
+│   ├── compare.py        differences between two versions
 │   ├── report.py         Markdown report with Mermaid diagrams
+│   ├── snapshot.py       static copy of the web interface
 │   ├── llm.py            optional AI layer
 │   ├── server.py         local web server and JSON API
 │   ├── web/              the interface: plain HTML, CSS and JavaScript
 │   ├── redact.py         removes sensitive tokens before AI calls
 │   ├── ingest/           text, html, office (docx/pptx/xlsx), other (csv/pdf/eml)
-│   └── extract/          entities, relations, processes, rules, facts
-├── eval/                 held-out documents, hand labels and the accuracy script
-├── tests/                58 tests and Office-file builders
+│   └── extract/          entities, context, relations, processes, rules, facts
+├── eval/                 labelled documents and the accuracy script
+├── tests/                85 tests and Office-file builders
 ├── sample_docs/          fictional company documents with planted problems
 ├── scripts/make_samples.py
-├── .github/workflows/    runs the tests on Linux and Windows
+├── .github/workflows/    runs the tests on Linux and Windows, lint and coverage
 └── docs/                 design guide, project report, example output, screenshots
 ```
 
-For a plain-language explanation, read the [project report](docs/Project_Report.pdf). A detailed walk-through of every module is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md).
+For a plain-language explanation, read the [project report](docs/Project_Report.pdf) (written for version 1.1). A detailed walk-through of every module is in [docs/PROJECT_GUIDE.md](docs/PROJECT_GUIDE.md).
 
 ## Testing
 
@@ -263,22 +303,21 @@ For a plain-language explanation, read the [project report](docs/Project_Report.
 python -m unittest discover -s tests -t .
 ```
 
-The 58 tests cover entity and relation extraction, the accuracy scorer, numbers and rules, the main file loaders, the web API (including its security checks), and an end-to-end run over the sample documents (search, impact, report, redaction). GitHub Actions runs them on Linux and Windows.
+The 85 tests cover extraction, the file loaders, every command, the web API (including its security checks), the accuracy scorer and end-to-end runs over the sample documents. GitHub Actions runs them on Linux and Windows, plus lint (`ruff`), a coverage floor, and a check that the published accuracy figures match the code.
 
 ## Accuracy
 
-Measured on four documents written after the rules and labelled by hand before the tool was run on them
-(refunds, leave, change management, purchasing). Details, labelling rules and every error: [eval/](eval/RESULTS.md).
+Measured on six documents (warehouse, clinic, data breach, hiring, month-end close, field service) that were written,
+labelled and committed **before** the extraction engine was rewritten.
 
-| What | Precision | Recall | F1 |
+| Relations between entities | Precision | Recall | F1 |
 |---|---|---|---|
-| Entities (name and kind) | 79% | 75% | 77% |
-| Relations between entities | 92% | 63% | 75% |
+| Old engine: text between neighbouring names | 76% | 28% | 41% |
+| **Current engine: verb events and document context** | **94%** | **81%** | **87%** |
 
-When it finds a relation it is usually right; it misses about a third of them. The misses have clear causes: role
-words outside its vocabulary ("HR Partner", "Budget Holder"), artifacts without a known head noun ("Purchase
-Requisition", "Leave Calendar"), and references like "the request" that need coreference. The set is small (35
-relations, 44 entities) and synthetic, so treat these as rough figures, not a measure on real company documents.
+Entities (name and kind) went from 73% to 94% F1. The remaining errors are listed, unfixed, in [eval/RESULTS.md](eval/RESULTS.md):
+fixing them would turn the test into training data. The set is small (79 relations, 99 entities) and synthetic, and has the
+same author as the rules, so expect lower figures on real company documents. Method and labelling rules: [eval/](eval/README.md).
 
 ```bash
 python eval/evaluate.py --write
@@ -287,12 +326,19 @@ python eval/evaluate.py --write
 ## Limitations
 
 - **Heuristics, not understanding.** Expect missed and occasionally wrong relations; each shows its evidence sentence.
-- **Naming.** Lowercase roles and systems are recognised only after a determiner or via the vocabulary file. A place name after "in" can be mistaken for a system.
+- **Naming.** Lowercase roles are recognised only after a determiner, and unusual ones ("the patient", "the carrier") need the vocabulary file. A place name after "in" can be mistaken for a system.
 - **Prose-only processes** with no steps or sequence words are missed (try `--deep`).
 - **Conflict detection** compares sentence similarity, so it can raise false alarms or miss differently worded conflicts.
 - **Spreadsheets:** formulas are searchable but not yet modelled as a dependency graph.
 - **Scanned PDFs** need OCR first. English only.
 - Documents describe what *should* happen, not necessarily what people do.
+
+## Design decisions
+
+- **Rules before AI.** Findings about who approves what must be traceable. Every result here points to a sentence and is the same on every run; the AI layer only adds to it and is marked as such.
+- **No dependencies.** The people who hold these documents often cannot install packages or use a cloud service. The cost is maintaining small parsers for Office files.
+- **Learn names from use.** No word list contains "Budget Holder" or "GitHub Actions". Being the subject of "approves" or following "deployed using" gives the kind away, so one clear sentence is enough for the whole document.
+- **Impact stops at people.** If SAP fails, the accountant is affected, but not everything else the accountant does. Chaining through people would make nearly everything depend on everything.
 
 ## Privacy
 
@@ -301,7 +347,7 @@ Nothing leaves your machine unless you opt in to the AI features. The index is a
 ## Extending
 
 - **New file format:** write `load_xxx(path) -> (blocks, metadata)`, register it in `docreverse/ingest/__init__.py`, add the extension to `config.py`.
-- **New relation verb:** add a pattern in `extract/relations.py` and the predicate to the flow or dependency set in `graph.py`.
+- **New relation verb:** add its forms to `_ACTIVE` or `_PASSIVE` in `extract/relations.py` and the predicate to the flow or dependency set in `graph.py`.
 - **New check:** add a block to `Analyzer.gaps()` in `analyze.py`.
 - **Another language:** replace the role, verb and cue lists.
 
@@ -310,10 +356,6 @@ Nothing leaves your machine unless you opt in to the AI features. The index is a
 - [ ] OCR for scanned documents
 - [ ] Spreadsheet formula dependency graph
 - [ ] Semantic (embedding) search alongside keyword search
-- [ ] Document version diffing
-- [ ] Responsibility matrix export (RACI)
-- [x] Web interface
-- [x] Held-out labelled evaluation set (synthetic documents)
 - [ ] Labelled evaluation set from real documents
 
 ## License

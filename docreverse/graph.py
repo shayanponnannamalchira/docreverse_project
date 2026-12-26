@@ -46,6 +46,9 @@ class KnowledgeGraph:
     def __init__(self) -> None:
         self.nodes: Dict[str, Node] = {}
         self.edges: Dict[Tuple[str, str, str], Edge] = {}
+        self._out: Dict[str, List[Edge]] = defaultdict(list)
+        self._in: Dict[str, List[Edge]] = defaultdict(list)
+        self._adjacency: Optional[Dict[str, List[Tuple[str, Edge]]]] = None
 
     # ---------------------------------------------------------------- building
     def add_node(self, kind: str, label: str, doc: Optional[int] = None, **attrs) -> str:
@@ -60,7 +63,12 @@ class KnowledgeGraph:
     def add_edge(self, src: str, dst: str, rel: str, evidence: str = "", doc: Optional[int] = None) -> None:
         if src == dst:
             return
-        e = self.edges.setdefault((src, dst, rel), Edge(src, dst, rel))
+        e = self.edges.get((src, dst, rel))
+        if e is None:
+            e = self.edges[(src, dst, rel)] = Edge(src, dst, rel)
+            self._out[src].append(e)
+            self._in[dst].append(e)
+            self._adjacency = None
         e.weight += 1
         if evidence and len(e.evidence) < 3 and evidence not in e.evidence:
             e.evidence.append(evidence)
@@ -69,13 +77,13 @@ class KnowledgeGraph:
 
     # ---------------------------------------------------------------- queries
     def out_edges(self, nid: str) -> List[Edge]:
-        return [e for (s, _, _), e in self.edges.items() if s == nid]
+        return list(self._out.get(nid, ()))
 
     def in_edges(self, nid: str) -> List[Edge]:
-        return [e for (_, d, _), e in self.edges.items() if d == nid]
+        return list(self._in.get(nid, ()))
 
     def degree(self, nid: str) -> int:
-        return sum(e.weight for (s, d, _), e in self.edges.items() if nid in (s, d))
+        return sum(e.weight for e in self._out.get(nid, ())) + sum(e.weight for e in self._in.get(nid, ()))
 
     def find(self, query: str, kinds: Optional[Iterable[str]] = None) -> List[str]:
         if query in self.nodes:          # an exact node id, e.g. "system:sap"
@@ -103,12 +111,15 @@ class KnowledgeGraph:
         return [nid for _, _, nid in sorted(ranked)]
 
     def _impact_adjacency(self) -> Dict[str, List[Tuple[str, Edge]]]:
+        if self._adjacency is not None:
+            return self._adjacency
         adj: Dict[str, List[Tuple[str, Edge]]] = defaultdict(list)
         for e in self.edges.values():
             if e.rel in FLOW:
                 adj[e.src].append((e.dst, e))
             elif e.rel in DEP:
                 adj[e.dst].append((e.src, e))
+        self._adjacency = adj
         return adj
 
     def impact(self, nid: str, direction: str = "down", depth: int = 3) -> List[Tuple[str, int, Edge]]:

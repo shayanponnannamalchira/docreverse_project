@@ -31,9 +31,13 @@ class HeldOutRegressionTests(unittest.TestCase):
 
     def test_scores_stay_above_floor(self):
         o = ev.evaluate()["overall"]
-        self.assertGreaterEqual(o["relations"]["precision"], 0.85)
-        self.assertGreaterEqual(o["relations"]["recall"], 0.55)
-        self.assertGreaterEqual(o["entities"]["f1"], 0.70)
+        self.assertGreaterEqual(o["relations"]["precision"], 0.90)
+        self.assertGreaterEqual(o["relations"]["recall"], 0.78)
+        self.assertGreaterEqual(o["entities"]["f1"], 0.90)
+
+    def test_development_set_has_no_errors(self):
+        o = ev.evaluate("dev")["overall"]
+        self.assertEqual((o["relations"]["f1"], o["entities"]["f1"]), (1.0, 1.0))
 
 
 if __name__ == "__main__":

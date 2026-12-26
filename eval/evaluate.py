@@ -1,7 +1,8 @@
-"""Measure DocReverse's extraction against hand-labelled answers on documents it was not developed on.
+"""Measure DocReverse's extraction against labelled answers on documents it was not developed on.
 
     python eval/evaluate.py              # print scores and errors
     python eval/evaluate.py --write      # also write eval/RESULTS.md
+    python eval/evaluate.py --set dev    # the development set, for working on the rules
 
 Scores entities (name and kind) and relations (subject, predicate, object) with precision, recall and F1.
 Relations are scored only where both ends are entities; relations whose object is free text
@@ -126,10 +127,15 @@ def to_markdown(res: dict) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true", help="write eval/RESULTS.md")
+    ap.add_argument("--set", choices=["heldout", "dev"], default="heldout", help="dev = the documents the rules were developed on")
     args = ap.parse_args()
-    res = evaluate()
+    if args.write and args.set != "heldout":
+        ap.error("--write records the held-out scores only")
+    res = evaluate(args.set)
     md = to_markdown(res)
-    print(md)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    print(md if args.set == "heldout" else md.replace("held-out documents", "the development set", 1))
     if args.write:
         (HERE / "RESULTS.md").write_text(md + "\n", encoding="utf-8")
 

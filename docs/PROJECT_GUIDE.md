@@ -41,7 +41,7 @@ for entities and relations -> sections with ordered steps become `Process`es -> 
 
 ```
 docreverse/
-  cli.py            argparse commands (ingest, serve, status, processes, explain, impact, gaps, ask, search, graph, report)
+  cli.py            argparse commands (ingest, serve, status, processes, explain, impact, gaps, raci, compare, ask, search, graph, report, snapshot)
   server.py         local web interface: JSON API on 127.0.0.1 (stdlib http.server)
   web/              the page itself: index.html, app.css, app.js (no build step, no CDN)
   config.py         defaults (DB path, chunk size, model name, supported extensions)
@@ -55,9 +55,12 @@ docreverse/
   model.py          loads the store into memory and assembles the graph
   graph.py          KnowledgeGraph: find, impact, shortest_path, Mermaid/DOT/JSON export
   analyze.py        overview, ownership, systems map, gaps, conflicts, critical nodes, explain
+  raci.py           responsibility matrix from steps, owners and relations
+  compare.py        differences between two versions of the documents
   qa.py             retrieval + graph facts -> answer
+  snapshot.py       the web interface as static files
   llm.py / redact.py optional LLM calls; PII/secret redaction before anything leaves the machine
-tests/              54 unit/integration tests (stdlib unittest) + Office-file builders
+tests/              85 unit/integration tests (stdlib unittest) + Office-file builders
 sample_docs/        fictional company corpus with deliberately planted problems
 scripts/make_samples.py   writes the .docx/.xlsx/.pptx samples
 ```
@@ -91,10 +94,14 @@ Rule-based and fully inspectable.
   (Expense Report). Techniques: capitalised phrases ending in a head noun; lowercase phrases after a determiner
   ("the line manager"); tool names after cue words ("log into Concur"); CamelCase/ALL-CAPS tokens; optional **gazetteer**
   and aliases. Overlaps are resolved longest-first.
-* **relations.py** - for each pair of neighbouring entities, the text *between* them (the "gap") is classified by a verb
-  lexicon into predicates: `approves, reviews, responsible_for, reports_to, sends_to, submits, creates, triggers,
-  depends_on, uses, stored_in`. Handles passive voice (reverses direction), conjunction carry-over ("logs into Concur **and**
-  approves the report" -> same subject), "X submits Y to Z", and free-text objects ("approves expenses over $5,000").
+* **context.py** - what a single sentence does not tell. `learn_names()` gives names outside the vocabulary a kind from their
+  use in the document (subject of "approves": role; after "deployed using": system) and `find_spans()` then recognises them
+  everywhere. `resolve_references()` adds spans for "the request", "it" and "them", pointing at the artifact named earlier.
+* **relations.py** - finds the verbs of a small lexicon outside entity names. Each is an *event* with a subject (the actor before
+  it, or the one carried over: "logs into Concur **and** approves ...") and objects, told apart by preposition: direct object,
+  recipient ("to the Line Manager"), place ("in Concur"). Predicates: `approves, reviews, responsible_for, reports_to, sends_to,
+  submits, creates, triggers, depends_on, uses, stored_in`. The passive swaps the sides, negated events are dropped, and an
+  object that names no entity is kept as text ("approves expenses over $5,000").
 * **processes.py** - a section becomes a process when it has >= 2 ordered steps under a process-like heading (or >= 3 anywhere),
   or enough "First / Then / Finally" sentences. Each step gets an actor, systems and a decision flag. The owner comes from
   `Owner:` fields, "owned by", `responsible_for` relations, or (clearly marked *inferred*) the dominant actor.
@@ -146,7 +153,7 @@ processes/relations/rules/terms per section as JSON and merges them marked `sour
 ## 6. Extending
 
 * **New file format**: write `load_xxx(path) -> (blocks, meta)` and register it in `ingest/__init__.py` and `config.SUPPORTED_EXTENSIONS`.
-* **New relation verb**: add a regex to `ACTIVE` (or `PASSIVE`) in `extract/relations.py`; add the predicate to `FLOW`/`DEP` in `graph.py`.
+* **New relation verb**: add its forms to `_ACTIVE` (or `_PASSIVE`) in `extract/relations.py`; add the predicate to `FLOW`/`DEP` in `graph.py`.
 * **New gap check**: add a block to `Analyzer.gaps()` returning `Finding`s.
 * **Other languages**: the lexicons are English; replace the verb/role lists.
 
@@ -167,5 +174,4 @@ best-effort - do not send documents you are not permitted to share. Add `.docrev
 
 ## 9. Roadmap ideas
 
-OCR for scans; spreadsheet formula dependency graph; embeddings for semantic search; document diffing across versions;
-RACI matrix export.
+OCR for scans; spreadsheet formula dependency graph; embeddings for semantic search; an evaluation set from real documents.

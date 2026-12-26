@@ -6,6 +6,7 @@ from typing import List, Optional
 
 from .analyze import Analyzer
 from .model import Model
+from .raci import raci, to_markdown
 from .textutil import shorten
 
 PRED_TEXT = {"responsible_for": "owns / is responsible for", "approves": "approves", "reviews": "reviews/checks",
@@ -76,6 +77,8 @@ def build_report(model: Model, analyzer: Optional[Analyzer] = None, today: Optio
     else:
         out.append("_No ownership relations detected._")
     out.append("")
+
+    out += ["### Responsibility matrix", "", to_markdown(raci(model)), ""]
 
     out += ["## 5. Systems map", ""]
     systems = a.systems_map()

@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import posixpath
 import re
-import zipfile
 import xml.etree.ElementTree as ET
+import zipfile
 from pathlib import Path
 from typing import Dict, List, Tuple
 
@@ -247,7 +247,6 @@ def load_xlsx(path: Path, max_rows: int = 500, max_formulas: int = 300) -> Tuple
             ordered_rows = sorted(rows)
             if ordered_rows:
                 header_row = rows[ordered_rows[0]]
-                cols = sorted(header_row, key=lambda c: (len(c), c))
                 for r in ordered_rows[1: max_rows + 1]:
                     cells = rows[r]
                     parts = [f"{header_row.get(c, c)}: {cells[c]}" for c in sorted(cells, key=lambda c: (len(c), c)) if cells[c]]

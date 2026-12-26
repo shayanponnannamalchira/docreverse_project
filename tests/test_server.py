@@ -20,7 +20,7 @@ class ServerTests(unittest.TestCase):
         self.addCleanup(self.httpd.RequestHandlerClass.app.store.close)
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        threading.Thread(target=self.httpd.serve_forever, args=(0.02,), daemon=True).start()
 
     def call(self, method, path, body=None, headers=None):
         con = HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=10)
@@ -43,7 +43,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/../server.py")[0], 404)
 
     def test_empty_index_answers_every_read(self):
-        for path in ("summary", "processes", "graph", "issues", "report"):
+        for path in ("summary", "processes", "raci", "graph", "issues", "report"):
             self.assertEqual(self.call("GET", f"/api/{path}")[0], 200, path)
 
     def test_upload_query_and_remove(self):

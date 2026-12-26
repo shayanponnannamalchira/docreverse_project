@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import json
-from typing import Dict, List, Optional
+from typing import Dict
 
-from .graph import KnowledgeGraph, node_id
+from .graph import KnowledgeGraph
 from .store import Store
 from .textutil import norm_key
 
@@ -29,6 +29,9 @@ class Model:
             p["steps"] = json.loads(p["steps"] or "[]")
             p["systems"] = json.loads(p["systems"] or "[]")
             p["roles"] = json.loads(p["roles"] or "[]")
+        self._kinds: Dict[str, str] = {}
+        for m in self.mentions:
+            self._kinds.setdefault(norm_key(m["name"]), m["kind"])
         self.graph = self._build_graph()
 
     # ------------------------------------------------------------------ helpers
@@ -37,11 +40,7 @@ class Model:
         return (d["doc_code"] + " " if d and d.get("doc_code") else "") + (d["title"] if d else "?")
 
     def _kind_of(self, name: str, default: str = "role") -> str:
-        key = norm_key(name)
-        for m in self.mentions:
-            if norm_key(m["name"]) == key:
-                return m["kind"]
-        return default
+        return self._kinds.get(norm_key(name), default)
 
     # ------------------------------------------------------------------ graph assembly
     def _build_graph(self) -> KnowledgeGraph:

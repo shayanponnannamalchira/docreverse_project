@@ -66,7 +66,7 @@ def load_pdf(path: Path) -> Tuple[List[Block], Dict[str, str]]:
     except ImportError:
         exe = shutil.which("pdftotext")
         if not exe:
-            raise LoaderError("PDF support needs either `pip install pypdf` or poppler's `pdftotext` on PATH.")
+            raise LoaderError("PDF support needs either `pip install pypdf` or poppler's `pdftotext` on PATH.") from None
         out = subprocess.run([exe, "-layout", str(path), "-"], capture_output=True, text=True, check=True).stdout
         pages = out.split("\f")
     text = "\n\n".join(_strip_repeated_lines(pages))

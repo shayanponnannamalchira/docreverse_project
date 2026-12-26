@@ -21,7 +21,27 @@ const $ = (id) => document.getElementById(id);
 const plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const words = (t) => t.replace(/_/g, " ");
 
+// `docreverse snapshot` writes the answers into the page, so it works from any static host
+const snapshot = window.SNAPSHOT;
+function fromSnapshot(path, options) {
+  const [name, query] = path.split("?q=");
+  if (name === "topic") {
+    const q = decodeURIComponent(query).trim().toLowerCase();
+    const all = Object.values(snapshot.topics);
+    const hit = snapshot.topics[q] || all.find((t) => t.label.toLowerCase() === q) || all.find((t) => t.label.toLowerCase().includes(q));
+    if (hit) return hit;
+    throw new Error(`Nothing in the documents matches “${decodeURIComponent(query)}”.`);
+  }
+  if (name === "ask") {
+    const answer = snapshot.answers[JSON.parse(options.body).question];
+    if (answer) return answer;
+    throw new Error("This is a read-only snapshot, so only the example questions have answers. Run DocReverse to ask your own.");
+  }
+  return snapshot[name];
+}
+
 async function api(path, options = {}) {
+  if (snapshot) return fromSnapshot(path, options);
   let res;
   try {
     res = await fetch("/api/" + path, { ...options, headers: { "X-DocReverse": "1" } });
@@ -47,7 +67,7 @@ const head = (title, text, ...actions) => h("div", { class: "head" },
 const panel = (title, ...kids) => h("section", { class: "panel stack" }, h("h2", {}, title), kids);
 
 /* ---------- routing ---------- */
-const VIEWS = { overview: "Overview", processes: "Processes", explore: "Explore", issues: "Issues", ask: "Ask", documents: "Documents" };
+const VIEWS = { overview: "Overview", processes: "Processes", raci: "Responsibilities", explore: "Explore", issues: "Issues", ask: "Ask", documents: "Documents" };
 let summary = null;
 let issues = [];
 let visit = 0;
@@ -122,6 +142,7 @@ async function upload(files) {
 }
 
 function dropZone(title, text) {
+  if (snapshot) return h("p", { class: "muted" }, "This is a read-only snapshot. Run DocReverse on your computer to add your own documents.");
   const input = h("input", {
     type: "file", multiple: true, hidden: true, accept: summary.extensions.join(","),
     onchange: () => input.files.length && busy(null, () => upload([...input.files])),
@@ -180,7 +201,7 @@ const views = {
     const people = (o.graph_nodes.role || 0) + (o.graph_nodes.team || 0);
     return [
       head("Overview", "Everything here was extracted from the documents. Check it against the quoted evidence.",
-        h("a", { class: "btn", href: "/api/report", download: "docreverse-report.md" }, "Download report")),
+        h("a", { class: "btn", href: snapshot ? "docreverse-report.md" : "/api/report", download: "docreverse-report.md" }, "Download report")),
       askForm(),
       h("dl", { class: "panel figures" }, figure(o.documents, "documents"), figure(o.processes, "processes"), figure(o.relations, "relations"),
         figure(o.rules, "rules"), figure(o.graph_nodes.system, "systems"), figure(people, "roles and teams")),
@@ -223,6 +244,22 @@ const views = {
           h("ol", { class: "flow" }, cur.steps.map((st) => h("li", { class: st.is_decision && "decision" },
             h("span", { class: "num" }, h("span", {}, String(st.n))), h("p", {}, st.text), stepNote(st)))))),
     ];
+  },
+
+  async raci() {
+    const m = await api("raci");
+    const intro = head("Responsibilities", "Who does what in each process, worked out from the steps and the stated owner.");
+    if (!m.rows.length) return [intro, h("p", { class: "muted" }, "No processes were found, so there is nothing to assign yet.")];
+    const meaning = { A: "accountable: owns the process", R: "responsible: carries out steps", C: "consulted: approves or reviews", I: "informed" };
+    return [intro,
+      h("div", { class: "row" }, Object.entries(meaning).map(([k, v]) => h("span", { class: "muted" }, h("span", { class: `raci r-${k}` }, k), " " + v))),
+      h("div", { class: "panel wide", tabindex: 0, role: "region", "aria-label": "Responsibility matrix" }, h("table", { class: "matrix" },
+        h("thead", {}, h("tr", {}, h("td", {}), m.rows.map((r) => h("th", { scope: "col" },
+          h("button", { class: "link", type: "button", onclick: () => go("processes", r.id) }, r.process),
+          r.problems.map((x) => h("div", {}, h("span", { class: "tag warn" }, x))))))),
+        h("tbody", {}, m.people.map((p) => h("tr", {}, h("th", { scope: "row" }, topicLink(p)),
+          m.rows.map((r) => h("td", {}, (r.cells[p] || "").split("/").filter(Boolean).map((k) =>
+            h("span", { class: `raci r-${k}`, title: meaning[k] + (k === "A" && r.inferred_owner ? " (a guess from the steps)" : "") }, k)))))))))];
   },
 
   async explore(arg) {
@@ -277,7 +314,7 @@ const views = {
       ? "Answers are written by AI from your documents. Recognisable personal details are removed before sending."
       : "Finds the facts and passages that answer your question. No AI is used.");
     if (!question) {
-      const examples = ["Who approves expense claims over $2,500?", "How does a vendor get approved?", "What happens in a Severity 1 incident?"];
+      const examples = snapshot ? Object.keys(snapshot.answers) : ["Who approves expense claims over $2,500?", "How does a vendor get approved?", "What happens in a Severity 1 incident?"];
       return [intro, askForm(), h("div", { class: "row" }, "Try:", examples.map((q) => h("button", { class: "chip", type: "button", onclick: () => go("ask", q) }, q)))];
     }
     const a = await api("ask", { method: "POST", body: JSON.stringify({ question }) });
@@ -310,7 +347,7 @@ const views = {
           h("td", {}, h("strong", {}, d.title), h("div", { class: "muted" }, d.file)),
           h("td", {}, words(d.type)),
           h("td", { class: "hide-s" }, d.owner || "Not stated"),
-          h("td", {}, h("button", { class: "link", type: "button", "aria-label": `Remove ${d.title}`, onclick: remove(d) }, "Remove"))))))),
+          h("td", {}, !snapshot && h("button", { class: "link", type: "button", "aria-label": `Remove ${d.title}`, onclick: remove(d) }, "Remove"))))))),
     ];
   },
 };

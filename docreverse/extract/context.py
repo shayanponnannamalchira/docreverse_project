@@ -15,7 +15,7 @@ from collections import Counter, defaultdict
 from typing import Dict, Iterable, List, Optional
 
 from ..textutil import strip_leading
-from .entities import (ARTIFACT_HEAD_RE, CAP_STOP, TEAM_HEAD_RE, TOKEN_STOP, Gazetteer, Span, depluralize, find_spans)
+from .entities import ARTIFACT_HEAD_RE, CAP_STOP, TEAM_HEAD_RE, TOKEN_STOP, Gazetteer, Span, depluralize, find_spans
 
 _CAP_NAME = r"[A-Z][A-Za-z0-9&]*(?:[ \-][A-Z][A-Za-z0-9&]*){0,4}"
 _DET = r"(?:[Tt]he|[Aa]n?|[Ee]ach|[Ee]very|[Oo]ur|[Yy]our)"

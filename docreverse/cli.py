@@ -2,12 +2,15 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from functools import partial
 from pathlib import Path
 
 from . import __version__
+from . import raci as raci_matrix
 from .analyze import Analyzer
+from .compare import compare
 from .config import DEFAULT_DB, Config
 from .extract.entities import Gazetteer, GazetteerError
 from .llm import LLM, deep_enrich
@@ -23,10 +26,19 @@ class UsageError(Exception):
     """Something the user can fix; printed without a traceback."""
 
 
+_stores: list = []          # opened by the running command; main() closes them
+
+
+def _store(path: str) -> Store:
+    store = Store(path)
+    _stores.append(store)
+    return store
+
+
 def _open(args) -> Store:
     if not Path(args.db).exists():
         raise UsageError(f"No index at {args.db}. Build one first:  python -m docreverse ingest <folder>")
-    return Store(args.db)
+    return _store(args.db)
 
 
 def cmd_ingest(args) -> int:
@@ -41,7 +53,7 @@ def cmd_ingest(args) -> int:
         if not llm.available:
             raise UsageError("--deep needs ANTHROPIC_API_KEY and `pip install anthropic`")
         enrich = partial(deep_enrich, llm=llm)
-    store = Store(cfg.db_path)
+    store = _store(cfg.db_path)
     print(f"Ingesting into {cfg.db_path}")
     stats = ingest(args.paths, store, cfg, gaz, force=args.force, enrich=enrich)
     if args.prune:
@@ -132,14 +144,71 @@ def cmd_impact(args) -> int:
     return 0
 
 
+def _write(text: str, out: str) -> None:
+    path = Path(out)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
 def cmd_gaps(args) -> int:
     findings = Analyzer(Model(_open(args))).gaps(stale_days=args.stale_days)
+    failed = args.fail_on == "info" and findings or args.fail_on == "warn" and any(f.severity == "warn" for f in findings)
+    if args.format == "json":
+        print(json.dumps([vars(f) for f in findings], indent=2))
+        return 1 if failed else 0
     if not findings:
         print("No issues detected.")
     for f in findings:
         print(f"[{f.severity.upper():4}] {f.kind}: {f.message}")
         for ev in f.evidence[:3]:
             print(f"        {shorten(ev, 200)}")
+    return 1 if failed else 0
+
+
+def cmd_raci(args) -> int:
+    matrix = raci_matrix.raci(Model(_open(args)))
+    text = {"markdown": raci_matrix.to_markdown, "csv": raci_matrix.to_csv, "json": lambda m: json.dumps(m, indent=2)}[args.format](matrix)
+    if args.out:
+        _write(text, args.out)
+        print(f"Wrote {args.out}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_compare(args) -> int:
+    gaz = Gazetteer.load(args.gazetteer)
+    models = []
+    for side in (args.old, args.new):
+        if not Path(side).exists():
+            raise UsageError(f"Not found: {side}")
+        store = _store(":memory:")
+        stats = ingest([side], store, Config(), gaz, log=lambda line: print(line, file=sys.stderr) if line.startswith("  !") else None)
+        if stats["failed"]:
+            raise UsageError(f"{stats['failed']} file(s) in {side} could not be read, so a comparison would be misleading.")
+        models.append(Model(store))
+    changes = compare(*models)
+    if args.format == "json":
+        print(json.dumps([vars(c) for c in changes], indent=2))
+        return 0
+    if not changes:
+        print("No change in processes, responsibilities or rules.")
+    for c in changes:
+        print(f"{ {'added': '+', 'removed': '-', 'changed': '~'}[c.kind]} {c.what:<8} [{c.where}] {c.text}".rstrip())
+        for d in c.detail:
+            print(f"             {d}")
+    return 0
+
+
+def cmd_snapshot(args) -> int:
+    from .server import App
+    from .snapshot import QUESTIONS, write_snapshot
+    if not Path(args.db).exists():
+        _open(args)
+    app = App(args.db)
+    _stores.append(app.store)
+    n = write_snapshot(app, Path(args.out), args.question or QUESTIONS)
+    print(f"Wrote {args.out}: open {Path(args.out) / 'index.html'} ({n} topics)")
     return 0
 
 
@@ -170,8 +239,7 @@ def cmd_graph(args) -> int:
     g = Model(_open(args)).graph
     text = {"mermaid": lambda: g.to_mermaid(args.max_nodes), "dot": lambda: g.to_dot(args.max_nodes), "json": g.to_json}[args.format]()
     if args.out:
-        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.out).write_text(text, encoding="utf-8")
+        _write(text, args.out)
         print(f"Wrote {args.out}")
     else:
         print(text)
@@ -180,8 +248,7 @@ def cmd_graph(args) -> int:
 
 def cmd_report(args) -> int:
     text = build_report(Model(_open(args)))
-    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(args.out).write_text(text, encoding="utf-8")
+    _write(text, args.out)
     print(f"Wrote {args.out} ({len(text.splitlines())} lines)")
     return 0
 
@@ -223,7 +290,27 @@ def build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_impact)
 
     s = sub.add_parser("gaps", help="missing owners, broken references, conflicting numbers, stale docs...")
-    s.add_argument("--stale-days", type=int, default=365); s.set_defaults(fn=cmd_gaps)
+    s.add_argument("--stale-days", type=int, default=365)
+    s.add_argument("--format", choices=["text", "json"], default="text")
+    s.add_argument("--fail-on", choices=["warn", "info"], help="exit with status 1 if there are findings this serious (for CI)")
+    s.set_defaults(fn=cmd_gaps)
+
+    s = sub.add_parser("raci", help="responsibility matrix: who does, owns, checks and hears about each process")
+    s.add_argument("--format", choices=["markdown", "csv", "json"], default="markdown")
+    s.add_argument("--out")
+    s.set_defaults(fn=cmd_raci)
+
+    s = sub.add_parser("compare", help="what changed in the way of working between two versions of the documents")
+    s.add_argument("old", help="file or folder")
+    s.add_argument("new", help="file or folder")
+    s.add_argument("--gazetteer", help="JSON file with known systems/roles/teams/aliases")
+    s.add_argument("--format", choices=["text", "json"], default="text")
+    s.set_defaults(fn=cmd_compare)
+
+    s = sub.add_parser("snapshot", help="write the web interface as static files, to share read-only")
+    s.add_argument("--out", default="out/site")
+    s.add_argument("--question", action="append", help="a question to answer in the snapshot (repeatable)")
+    s.set_defaults(fn=cmd_snapshot)
 
     s = sub.add_parser("ask", help="ask a question about the documents")
     s.add_argument("question", nargs="+")
@@ -253,6 +340,9 @@ def main(argv=None) -> int:
     except (UsageError, GazetteerError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    finally:
+        while _stores:
+            _stores.pop().close()
 
 
 if __name__ == "__main__":

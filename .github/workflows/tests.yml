@@ -22,3 +22,16 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -t .
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e ".[dev]"
+      - run: ruff check .
+      - run: coverage run -m unittest discover -s tests -t . && coverage report
+      - name: RESULTS.md matches the code
+        run: python eval/evaluate.py --write && git diff --exit-code eval/RESULTS.md

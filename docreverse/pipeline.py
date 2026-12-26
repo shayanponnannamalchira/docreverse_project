@@ -14,7 +14,7 @@ from .extract.processes import extract_processes
 from .extract.relations import extract_relations
 from .extract.rules import extract_rule
 from .ingest import load_document
-from .models import Block, Document, Extraction, Mention
+from .models import Document, Extraction, Mention
 from .store import Store
 from .textutil import split_sentences
 

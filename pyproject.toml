@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "docreverse"
-version = "1.1.0"
+version = "1.2.0"
 description = "Reverse-engineer company documents into a queryable model of how the organisation works."
 readme = "README.md"
 license = { text = "MIT" }
@@ -16,6 +16,7 @@ dependencies = []          # the core is pure standard library
 pdf = ["pypdf>=4.0"]
 llm = ["anthropic>=0.40"]
 all = ["pypdf>=4.0", "anthropic>=0.40"]
+dev = ["ruff>=0.6", "coverage>=7"]
 
 [project.scripts]
 docreverse = "docreverse.cli:main"
@@ -25,3 +26,18 @@ include = ["docreverse*"]
 
 [tool.setuptools.package-data]
 docreverse = ["web/*"]
+
+[tool.ruff]
+line-length = 160
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B", "I", "W"]
+ignore = ["E702", "E741", "B007", "B023", "B905"]
+
+[tool.coverage.run]
+source = ["docreverse"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80

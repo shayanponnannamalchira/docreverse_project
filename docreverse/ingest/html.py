@@ -7,7 +7,6 @@ from typing import Dict, List, Optional, Tuple
 
 from ..models import Block
 
-
 _BLOCK_TAGS = {"p", "div", "section", "article", "main", "blockquote", "dd", "dt"}
 
 

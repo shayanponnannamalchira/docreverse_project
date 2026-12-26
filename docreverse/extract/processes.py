@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from typing import List, Optional, Tuple
+from typing import List, Optional
 
 from ..models import Block, Document, Process, Relation, Section, Step
 from ..structure import parent_index

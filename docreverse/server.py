@@ -24,6 +24,7 @@ from .llm import LLM
 from .model import Model
 from .pipeline import ingest
 from .qa import ask
+from .raci import raci
 from .report import build_report
 from .store import Store
 
@@ -85,6 +86,9 @@ class App:
         keys = ("id", "name", "owner", "owner_source", "trigger", "steps", "systems", "roles", "source")
         return [{**{k: p[k] for k in keys}, "document": m.doc_label(p["doc_id"])}
                 for p in sorted(m.processes, key=lambda p: p["name"].lower())]
+
+    def raci(self) -> dict:
+        return raci(self.model)
 
     def graph(self) -> dict:
         return json.loads(self.model.graph.to_json())
@@ -230,6 +234,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(app.summary())
             if route == ("GET", "/api/processes"):
                 return self._json(app.processes())
+            if route == ("GET", "/api/raci"):
+                return self._json(app.raci())
             if route == ("GET", "/api/graph"):
                 return self._json(app.graph())
             if route == ("GET", "/api/issues"):

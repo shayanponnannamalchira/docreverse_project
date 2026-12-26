@@ -1,7 +1,7 @@
 import unittest
 
 from docreverse.extract.entities import Gazetteer, find_spans
-from docreverse.extract.facts import extract_facts, extract_terms
+from docreverse.extract.facts import extract_facts
 from docreverse.extract.relations import extract_relations
 from docreverse.extract.rules import extract_rule
 from docreverse.textutil import split_sentences
