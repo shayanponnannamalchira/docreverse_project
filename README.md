@@ -330,10 +330,10 @@ python eval/evaluate.py --write
 ## Limitations
 
 - **Heuristics, not understanding.** Expect missed and occasionally wrong relations; each shows its evidence sentence.
-- **Naming.** Lowercase roles are recognised only after a determiner, and unusual ones ("the patient", "the carrier") need the vocabulary file. A place name after "in" can be mistaken for a system.
+- **Naming.** Lowercase roles are mostly recognised only after a determiner, and unusual job titles or product names may need the vocabulary file. A place name after "in" can be mistaken for a system.
 - **Prose-only processes** with no steps or sequence words are missed (try `--deep`).
 - **Conflict detection** compares sentence similarity, so it can raise false alarms or miss differently worded conflicts.
-- **Spreadsheets:** formulas are searchable but not yet modelled as a dependency graph.
+- **Spreadsheets:** the first 5,000 rows of a sheet are read, and `gaps` reports a file that was cut. Formulas are searchable but not yet modelled as a dependency graph.
 - **Scanned PDFs** need OCR first. English only.
 - Documents describe what *should* happen, not necessarily what people do.
 
@@ -341,7 +341,7 @@ python eval/evaluate.py --write
 
 - **Rules before AI.** Findings about who approves what must be traceable. Every result here points to a sentence and is the same on every run; the AI layer only adds to it and is marked as such.
 - **No dependencies.** The people who hold these documents often cannot install packages or use a cloud service. The cost is maintaining small parsers for Office files.
-- **Learn names from use.** No word list contains "Budget Holder" or "GitHub Actions". Being the subject of "approves" or following "deployed using" gives the kind away, so one clear sentence is enough for the whole document.
+- **Learn names from use.** No word list contains "Grants Convenor" or "GitHub Actions". Being the subject of "approves" or following "deployed using" gives the kind away, so one clear sentence is enough for the whole document.
 - **Impact stops at people.** If SAP fails, the accountant is affected, but not everything else the accountant does. Chaining through people would make nearly everything depend on everything.
 
 ## Privacy

@@ -63,6 +63,8 @@ docreverse/
 tests/              107 unit/integration tests (stdlib unittest) + Office-file builders
 sample_docs/        fictional company corpus with deliberately planted problems
 scripts/make_samples.py   writes the .docx/.xlsx/.pptx samples
+scripts/build_report.py   prints docs/report/report.html to docs/Project_Report.pdf
+eval/               labelled documents and the accuracy script (method in eval/README.md)
 ```
 
 ## 4. Walk-through of the code
@@ -74,12 +76,15 @@ rest of the pipeline never cares about the file format.
 
 * `text.py` - `parse_plaintext()` recognises Markdown headings, setext headings, `2.1 Numbered headings`, ALL-CAPS headings,
   bullets vs numbered items (with wrapped continuation lines), Markdown tables, code fences and `Owner: x` header lines.
+  For Markdown it first removes bold, links and code marks, and reads front matter.
   PDF and e-mail reuse it.
+* `encoding.py` - byte-order mark, declared charset, UTF-8, then Windows-1252. `errors.py` - messages for unusable files (empty, binary, damaged).
 * `html.py` - `html.parser` based; keeps headings, paragraphs, ordered/unordered lists and tables; drops scripts/styles.
 * `office.py` - DOCX/PPTX/XLSX are zipped XML, parsed with the standard library. DOCX: heading styles, real list numbering
-  (decimal vs bullet), tables and **reviewer comments**. PPTX: slide titles, bullets, tables, speaker notes.
+  (decimal vs bullet), tables and **reviewer comments**. PPTX: slide titles, bullets, tables, speaker notes, in the order shown.
   XLSX: sheets as tables **plus every formula** with a human label (`Pricing!D4 (Total / Revenue) = SUM(D2:D3)`),
-  because spreadsheet formulas are often the only written record of business logic.
+  because spreadsheet formulas are often the only written record of business logic. Dates are shown as dates. At most 5,000 rows per sheet are read
+  (CSV too); a cut is recorded in the metadata and reported by `gaps` as `partly_read`.
 * `other.py` - CSV (delimiter sniffing), PDF (`pypdf` or `pdftotext`; removes running headers/footers; clear error for scans),
   EML (headers + body, quoted replies stripped).
 
@@ -96,12 +101,15 @@ Rule-based and fully inspectable.
   and aliases. Overlaps are resolved longest-first.
 * **context.py** - what a single sentence does not tell. `learn_names()` gives names outside the vocabulary a kind from their
   use in the document (subject of "approves": role; after "deployed using": system) and `find_spans()` then recognises them
-  everywhere. `resolve_references()` adds spans for "the request", "it" and "them", pointing at the artifact named earlier.
+  everywhere. `resolve_references()` adds spans for "the request", "it" and "them", pointing at the artifact named earlier,
+  and for "she", "he" and "they", pointing at the person who acted before.
 * **relations.py** - finds the verbs of a small lexicon outside entity names. Each is an *event* with a subject (the actor before
   it, or the one carried over: "logs into Concur **and** approves ...") and objects, told apart by preposition: direct object,
   recipient ("to the Line Manager"), place ("in Concur"). Predicates: `approves, reviews, responsible_for, reports_to, sends_to,
   submits, creates, triggers, depends_on, uses, stored_in`. The passive swaps the sides, negated events are dropped, and an
-  object that names no entity is kept as text ("approves expenses over $5,000").
+  object that names no entity is kept as text ("approves expenses over $5,000"). Duties written as nouns or gerunds ("needs
+  approval from", "is responsible for approving") are read as the verb they stand for. `pipeline.py` also reads tables across
+  the row: "Role | Task" and registers with columns such as "Owner" or "Used by".
 * **processes.py** - a section becomes a process when it has >= 2 ordered steps under a process-like heading (or >= 3 anywhere),
   or enough "First / Then / Finally" sentences. Each step gets an actor, systems and a decision flag. The owner comes from
   `Owner:` fields, "owned by", `responsible_for` relations, or (clearly marked *inferred*) the dominant actor.
@@ -121,8 +129,9 @@ file decides whether to re-analyse.
   so impact does not chain through a person into unrelated work.
 * `analyze.py` - the detectors behind `gaps`:
   `ownerless_process`, `inferred_owner`, `thin_process`, `broken_reference` (doc code not in corpus), `missing_document`,
-  `undocumented_system`, `undefined_acronym`, `stale_document`, `duplicate_process` (same process in two docs, different owners),
-  `conflicting_numbers` (same unit, different value, similar sentences - Jaccard on stemmed content words).
+  `undocumented_system`, `undefined_acronym`, `stale_document`, `partly_read`, `duplicate_process` (same process in two docs, different owners),
+  `conflicting_numbers` (same unit, different value, similar sentences - Jaccard on stemmed content words; an index
+  finds the candidate pairs, and each statement is paired with its closest contradiction only).
 * `qa.py` - BM25 passages + graph facts (entities named in the question, and edges matching verbs like "approves").
   With an LLM the answer is written and cited; without one you get the passages and facts.
 * `report.py` - one Markdown report: overview, inventory, per-process Mermaid flowcharts, responsibility table, systems map,
@@ -160,7 +169,7 @@ processes/relations/rules/terms per section as JSON and merges them marked `sour
 ## 7. Honest limitations
 
 * Heuristics, not understanding: expect missed relations and some wrong ones. Every relation keeps its **evidence sentence** so you can verify.
-* Lowercase roles/systems are only recognised after determiners or via the gazetteer; place names after "in" can be mistaken for systems (add stop-words).
+* Lowercase roles/systems are mostly recognised only after determiners or via the gazetteer; place names after "in" can be mistaken for systems (add stop-words).
 * Processes written as free prose without step markers or sequence words are missed (use `--deep`).
 * `conflicting_numbers` is a similarity heuristic: review its evidence; it can produce false positives and miss differently-worded conflicts.
 * Spreadsheet formulas are indexed and searchable but not yet modelled as a dependency graph. Scanned PDFs need OCR first.
