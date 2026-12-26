@@ -23,6 +23,16 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -t .
 
+  streamlit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements.txt
+      - run: python -m unittest tests.test_streamlit
+
   quality:
     runs-on: ubuntu-latest
     steps:

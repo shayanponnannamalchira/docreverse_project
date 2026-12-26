@@ -1,0 +1,24 @@
+[server]
+maxUploadSize = 20          # MB per file
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+# the same colours as docreverse/web/app.css
+[theme]
+headingFontSizes = ["2rem", "1.35rem", "1.1rem"]
+
+[theme.light]
+primaryColor = "#136f8a"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f6f8"
+textColor = "#15232c"
+
+[theme.dark]
+primaryColor = "#187d99"
+backgroundColor = "#10181d"
+secondaryBackgroundColor = "#18232a"
+textColor = "#e4ecf0"

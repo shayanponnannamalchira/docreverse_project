@@ -16,12 +16,13 @@ DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages 
 | **Accuracy** | 94% precision, 76% recall on relations in eight held-out synthetic documents, up from 73% / 15% in the first version. [How it was measured](#accuracy) |
 | **Speed** | 500 short documents read and indexed in about 8 seconds on a laptop |
 | **Dependencies** | None. Python standard library only: own parsers for Word, Excel and PowerPoint, own graph, own web server |
-| **Quality** | 107 tests, lint and coverage checks, on Linux and Windows |
+| **Quality** | 118 tests, lint and coverage checks, on Linux and Windows |
 
 - **Finds problems, with proof:** contradicting deadlines, processes without an owner, references to missing documents. Every finding quotes the sentence it came from.
 - **Knowledge graph:** ask what breaks if SAP goes down, or who depends on the Line Manager.
 - **Responsibility matrix (RACI)** worked out from the text, as a page, Markdown or CSV.
 - **Compare two versions** of a policy and see what changed in the way of working, not in the wording.
+- **Two interfaces:** a local web page with no dependencies, and an optional Streamlit app for hosting a public demo.
 - **Private:** runs on your machine, no account, no API key. An AI layer is optional and redacts sensitive data first.
 - Reads `.txt .md .rst .log .html .csv .docx .xlsx .pptx .eml .pdf`
 
@@ -33,6 +34,7 @@ DocReverse reads policies, SOPs, runbooks, spreadsheets, slide decks, web pages 
 - [Installation](#installation)
 - [Quick start](#quick-start)
 - [Web interface](#web-interface)
+- [Streamlit app](#streamlit-app)
 - [Commands](#commands)
 - [How it works](#how-it-works)
 - [Using it on your own documents](#using-it-on-your-own-documents)
@@ -166,6 +168,19 @@ It has light and dark themes, works on narrow screens and by keyboard, and loads
 
 `python -m docreverse snapshot --out site` writes the same pages as static files: a read-only copy to share or host anywhere.
 
+## Streamlit app
+
+The same engine as a [Streamlit](https://streamlit.io) app, meant for putting online so that people can try it without installing anything. It opens with the sample company and lets each visitor add their own files.
+
+```bash
+pip install -r requirements.txt
+streamlit run streamlit_app.py --server.address 127.0.0.1
+```
+
+To host it, sign in to [Streamlit Community Cloud](https://share.streamlit.io), choose **Create app**, and select this repository, the branch `main` and the file `streamlit_app.py`.
+
+Every visitor has a separate index in a temporary folder that is deleted after the visit. The AI layer is always off there, even if an API key is set. For real company documents use `python -m docreverse serve` on your own machine.
+
 ## Commands
 
 | Command | What it does | Useful options |
@@ -287,8 +302,9 @@ docreverse_project/
 │   ├── redact.py         removes sensitive tokens before AI calls
 │   ├── ingest/           text, html, office (docx/pptx/xlsx), other (csv/pdf/eml)
 │   └── extract/          entities, context, relations, processes, rules, facts
+├── streamlit_app.py      optional Streamlit app (settings in .streamlit/)
 ├── eval/                 labelled documents and the accuracy script
-├── tests/                107 tests and Office-file builders
+├── tests/                118 tests and Office-file builders
 ├── sample_docs/          fictional company documents with planted problems
 ├── scripts/make_samples.py
 ├── .github/workflows/    runs the tests on Linux and Windows, lint and coverage
@@ -303,7 +319,7 @@ For a plain-language explanation, read the [project report](docs/Project_Report.
 python -m unittest discover -s tests -t .
 ```
 
-The 107 tests cover extraction, the file loaders, every command, the web API (including its security checks), the accuracy scorer and end-to-end runs over the sample documents. GitHub Actions runs them on Linux and Windows, plus lint (`ruff`), a coverage floor, and a check that the published accuracy figures match the code.
+Tests of the Streamlit app are skipped when Streamlit is not installed. The 118 tests cover extraction, the file loaders, every command, the web API (including its security checks), the accuracy scorer and end-to-end runs over the sample documents. GitHub Actions runs them on Linux and Windows, plus lint (`ruff`), a coverage floor, and a check that the published accuracy figures match the code.
 
 ## Accuracy
 
@@ -346,7 +362,7 @@ python eval/evaluate.py --write
 
 ## Privacy
 
-Nothing leaves your machine unless you opt in to the AI features. The index is a local file; `.docreverse/` is git-ignored. Files added in the browser are copied to `uploads/` beside the index, and that copy is deleted when you remove the document. Only analyse documents you are permitted to process, and treat generated reports with the same care as the source documents, since they quote them.
+Run on your own machine, nothing leaves it unless you opt in to the AI features. If you host the Streamlit app, visitors' files are sent to that host and kept there until their session ends. The index is a local file; `.docreverse/` is git-ignored. Files added in the browser are copied to `uploads/` beside the index, and that copy is deleted when you remove the document. Only analyse documents you are permitted to process, and treat generated reports with the same care as the source documents, since they quote them.
 
 ## Extending
 

@@ -60,8 +60,9 @@ docreverse/
   qa.py             retrieval + graph facts -> answer
   snapshot.py       the web interface as static files
   llm.py / redact.py optional LLM calls; PII/secret redaction before anything leaves the machine
-tests/              107 unit/integration tests (stdlib unittest) + Office-file builders
+tests/              118 unit/integration tests (stdlib unittest) + Office-file builders
 sample_docs/        fictional company corpus with deliberately planted problems
+streamlit_app.py    optional Streamlit app for hosting a demo (settings in .streamlit/, packages in requirements.txt)
 scripts/make_samples.py   writes the .docx/.xlsx/.pptx samples
 scripts/build_report.py   prints docs/report/report.html to docs/Project_Report.pdf
 eval/               labelled documents and the accuracy script (method in eval/README.md)
@@ -143,6 +144,13 @@ file decides whether to re-analyse.
 including when the CLI changes it (SQLite's `PRAGMA data_version`). The server binds to 127.0.0.1, rejects foreign `Host` headers
 (DNS rebinding) and requires a custom header for every write (cross-site requests). The page builds its DOM from text nodes only,
 so markup inside a document is shown, never executed. Files added in the browser are copied to `uploads/` next to the index.
+
+### 4.5c Streamlit app (`streamlit_app.py`)
+A second interface for hosting a public demo. It reuses `App` from `server.py`, so both interfaces show the same results, but
+gives every visitor an own `App` with an own temporary folder: nothing is shared between visitors. The LLM client is removed,
+because a public page must not spend the owner's key or pass visitors' files on. `esc()` escapes all document text, since
+Streamlit renders Markdown: without it, `$5 or $6` becomes a formula and an image link in a document would be fetched.
+Uploads are limited to 20 MB a file and 50 documents a visit. `tests/test_streamlit.py` runs the pages without a browser.
 
 ### 4.6 Optional LLM (`llm.py`, `redact.py`)
 `ask` uses the model named in `DOCREVERSE_MODEL` (default `claude-sonnet-5-5`). `ingest --deep` asks the LLM to extract
