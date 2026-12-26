@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Dict, List, Optional, Set
 
@@ -22,6 +22,7 @@ class Span:
     end: int
     name: str
     kind: str     # role | team | system | artifact
+    back_reference: bool = False    # "it", "the request": stands for something named earlier
 
 
 class GazetteerError(Exception):
@@ -35,6 +36,7 @@ class Gazetteer:
     roles: Set[str] = field(default_factory=set)
     teams: Set[str] = field(default_factory=set)
     aliases: Dict[str, str] = field(default_factory=dict)
+    learned: Dict[str, str] = field(default_factory=dict)      # name -> kind, found by context.learn_names() in one document
 
     @classmethod
     def load(cls, path: Optional[str]) -> "Gazetteer":
@@ -55,6 +57,9 @@ class Gazetteer:
         parts = [sorted(self.systems), sorted(self.roles), sorted(self.teams), sorted(self.aliases.items())]
         return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:12] if any(parts) else ""
 
+    def with_learned(self, names: Dict[str, str]) -> "Gazetteer":
+        return replace(self, learned=names)
+
     def canonical(self, name: str) -> str:
         return self.aliases.get(name) or self.aliases.get(name.lower()) or name
 
@@ -63,13 +68,15 @@ _ROLE_HEADS = (
     "Manager|Director|Analyst|Engineer|Officer|Coordinator|Administrator|Supervisor|Lead|Specialist|Controller|"
     "Executive|Assistant|President|Owner|Approver|Reviewer|Auditor|Recruiter|Accountant|Architect|Developer|"
     "Technician|Representative|Advisor|Counsel|Agent|Commander|Employee|Customer|Vendor|Supplier|Requester|"
-    "Requestor|Applicant|Contractor|Candidate|Staff"
+    "Requestor|Applicant|Contractor|Candidate|Staff|Partner|Holder|Operator|Clerk|Planner|Buyer|Consultant|Secretary|"
+    "Treasurer|Chair|Trainer|Tester|Designer|Inspector|Sponsor|Champion"
 )
-_TEAM_HEADS = "Team|Department|Committee|Board|Desk|Group|Office|Division|Council|Unit|Function"
+_TEAM_HEADS = "Team|Department|Committee|Board|Desk|Group|Office|Division|Council|Unit|Function|Centre|Center|Helpdesk|Squad|Branch"
 _ARTIFACT_HEADS = (
     "Form|Report|Request|Ticket|Invoice|Order|Receipt|Notice|Checklist|Template|Agreement|Contract|Statement|"
     "Record|Log|Memo|Claim|Voucher|Certificate|Proposal|Plan|Policy|Procedure|Runbook|Standard|Guideline|"
-    "Handbook|Manual|Playbook|Charter|Scorecard|Questionnaire|Assessment"
+    "Handbook|Manual|Playbook|Charter|Scorecard|Questionnaire|Assessment|Requisition|List|Calendar|Register|Letter|"
+    "Note|Schedule|Summary|Specification|Certificate"
 )
 _CAP = r"(?:[A-Z][A-Za-z&]*[ \-]){0,3}"
 _CAP1 = r"(?:[A-Z][A-Za-z&]*[ \-]){1,3}"
@@ -79,7 +86,15 @@ SPECIAL_ROLE_RE = re.compile(r"\b(VP(?: of [A-Z][A-Za-z]+)?|Head of [A-Z][A-Za-z
 TEAM_RE = re.compile(rf"\b({_CAP}(?:{_TEAM_HEADS})s?)\b")
 DEPT_RE = re.compile(
     r"\b(Accounts Payable|Accounts Receivable|Human Resources|HR|IT|QA|PMO|SOC|NOC|R&D|Finance|Legal|Procurement|Payroll|Compliance|Facilities|Engineering|"
-    r"Marketing|Sales|Operations)\b(?![ ]+[A-Z][a-z])")
+    r"Marketing|Sales|Operations)\b(?![ ]+[A-Z][a-z]|-\d)")
+# "Customer Operations", "Platform Engineering": a department named after what it serves
+NAMED_DEPT_RE = re.compile(r"(?<!: )\b((?:[A-Z][A-Za-z&]*[ ]){1,2}(?:Operations|Engineering|Support|Services|Accounting|Security))\b(?![ ]+[A-Z][a-z])")
+ARTIFACT_HEAD_RE = re.compile(rf"\b(?:{_ARTIFACT_HEADS})s?$")
+TEAM_HEAD_RE = re.compile(rf"\b(?:{_TEAM_HEADS})s?$")
+AFTER_DET_RE = re.compile(r"\b(?:the|an?|each|every|this)\s$", re.I)
+# one capitalised word is enough for documents that go by a single name: "sends the Invoice"
+LONE_ARTIFACT_RE = re.compile(r"\b(?:[Tt]he|[Aa]n?|[Ee]ach|[Ee]very|[Tt]his)\s+((?:Invoice|Contract|Receipt|Voucher|Scorecard|Quote)s?)\b(?!\s+[A-Z])")
+LOW_LONE_ARTIFACT_RE = re.compile(r"\b(?:the|an?|each|every|this)\s+((?:invoice|contract|voucher|quote)s?)\b")
 ARTIFACT_RE = re.compile(rf"\b({_CAP1}(?:{_ARTIFACT_HEADS})s?)\b")
 
 _LOW_ROLE = ("manager|director|analyst|engineer|officer|coordinator|administrator|supervisor|lead|specialist|controller|"
@@ -87,7 +102,7 @@ _LOW_ROLE = ("manager|director|analyst|engineer|officer|coordinator|administrato
              "employee|customer|vendor|supplier|requester|requestor|applicant|contractor|candidate|commander")
 _LOW_TEAM = "team|department|committee|board|desk|group|division|council"
 _LOW_ARTIFACT = ("form|report|request|ticket|invoice|order|receipt|notice|checklist|template|agreement|contract|"
-                 "statement|memo|claim|voucher|certificate|proposal|scorecard|questionnaire")
+                 "statement|memo|claim|voucher|certificate|proposal|scorecard|questionnaire|record|requisition|letter")
 LOW_ROLE_RE = re.compile(rf"\b(?:the|a|an|your|their|each|every|any|our|to|by)\s+((?:[a-z]+\s){{0,2}}(?:{_LOW_ROLE})s?)\b")
 LOW_TEAM_RE = re.compile(rf"\b(?:the|our|your|to|by|with|from|a|an)\s+((?:[a-z]+\s){{1,2}}(?:{_LOW_TEAM}))\b")
 LOW_ARTIFACT_RE = re.compile(
@@ -133,7 +148,7 @@ def _clean_low(name: str, head_alone_ok: bool) -> str:
     return _title(" ".join(words))
 
 
-def _depluralize(name: str) -> str:
+def depluralize(name: str) -> str:
     if name.endswith("ies"):
         return name
     if name.endswith("s") and not name.endswith("ss"):
@@ -153,24 +168,32 @@ def find_spans(text: str, gaz: Optional[Gazetteer] = None) -> List[Span]:
     for m in ROLE_RE.finditer(text):
         name = strip_leading(m.group(1))
         if name:
-            add(m, 1, "role", _depluralize(name))
+            add(m, 1, "role", depluralize(name))
     for m in SPECIAL_ROLE_RE.finditer(text):
         add(m, 1, "role", m.group(1))
     for m in TEAM_RE.finditer(text):
         name = strip_leading(m.group(1))
-        if len(name.split()) >= 2 or name.split()[-1:] and name.lower() not in {"team", "group", "board", "office", "unit"}:
+        if len(name.split()) >= 2 or name.split()[-1:] and depluralize(name.lower()) not in {"team", "group", "board", "office", "unit"}:
             if name:
-                add(m, 1, "team", _depluralize(name))
+                add(m, 1, "team", depluralize(name))
     for m in DEPT_RE.finditer(text):
         add(m, 1, "team", m.group(1))
-    for m in ARTIFACT_RE.finditer(text):
+    for m in NAMED_DEPT_RE.finditer(text):
         name = strip_leading(m.group(1))
+        if " " in name and name.split()[0] not in CAP_STOP:
+            add(m, 1, "team", name)
+    for rx in (LONE_ARTIFACT_RE, LOW_LONE_ARTIFACT_RE):
+        for m in rx.finditer(text):
+            add(m, 1, "artifact", depluralize(_title(m.group(1))))
+    for m in ARTIFACT_RE.finditer(text):
+        # after a determiner the words are all part of the name: "an Access Request", but "Submit Expense Report"
+        name = m.group(1) if AFTER_DET_RE.search(text[:m.start()]) else strip_leading(m.group(1))
         if len(name.split()) >= 2:
-            add(m, 1, "artifact", _depluralize(name))
+            add(m, 1, "artifact", depluralize(name))
     for m in LOW_ROLE_RE.finditer(text):
         name = _clean_low(m.group(1), head_alone_ok=True)
         if name:
-            add(m, 1, "role", _depluralize(name))
+            add(m, 1, "role", depluralize(name))
     for m in LOW_TEAM_RE.finditer(text):
         name = _clean_low(m.group(1), head_alone_ok=False)
         if name:
@@ -198,6 +221,10 @@ def find_spans(text: str, gaz: Optional[Gazetteer] = None) -> List[Span]:
         for name in names:
             for m in re.finditer(rf"\b{re.escape(name)}\b", text, re.I):
                 cands.append(Span(m.start(), m.end(), gaz.canonical(_title(name)), kind))
+
+    for name, kind in gaz.learned.items():
+        for m in re.finditer(rf"\b{re.escape(name)}s?\b", text):
+            cands.append(Span(m.start(), m.end(), gaz.canonical(name), kind))
 
     # resolve overlaps: earliest start wins, then longest, then kind priority
     cands.sort(key=lambda s: (s.start, -(s.end - s.start), _PRIORITY[s.kind]))

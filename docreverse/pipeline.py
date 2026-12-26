@@ -2,11 +2,13 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, Tuple
 
 from .config import SUPPORTED_EXTENSIONS, Config
-from .extract.entities import Gazetteer, find_spans
+from .extract.context import learn_names, resolve_references
+from .extract.entities import Gazetteer, Span, find_spans
 from .extract.facts import extract_facts, extract_references, extract_terms
 from .extract.processes import extract_processes
 from .extract.relations import extract_relations
@@ -19,23 +21,47 @@ from .textutil import split_sentences
 ANALYSED_KINDS = {"paragraph", "list_item", "table_row", "field", "comment"}
 
 
+OWNER_FIELD = re.compile(r"^(?:process |document )?owner:\s*(.+)$", re.I)
+
+
+def owner_span(text: str, gaz: Optional[Gazetteer]) -> Optional[Span]:
+    """The value of an "Owner:" line. Anything named there is a person or a team, whatever it is called."""
+    m = OWNER_FIELD.match(text)
+    if not m:
+        return None
+    name = m.group(1).strip().rstrip(".")
+    whole = next((s for s in find_spans(name, gaz) if s.end - s.start == len(name) and s.kind in ("role", "team")), None)
+    if whole:
+        return Span(m.start(1), m.end(1), whole.name, whole.kind)
+    if not 1 <= len(name.split()) <= 5 or not name[0].isupper():
+        return None
+    return Span(m.start(1), m.end(1), name, "team")
+
+
 def analyse_document(doc: Document, gaz: Optional[Gazetteer] = None) -> Extraction:
     ex = Extraction()
-    for sec in doc.sections:
-        for blk in sec.blocks:
-            if blk.kind not in ANALYSED_KINDS:
-                continue
-            for sent in split_sentences(blk.text):
-                spans = find_spans(sent, gaz)
-                for sp in spans:
-                    ex.mentions.append(Mention(sp.name, sp.kind, sec.heading, sent[:240]))
-                ex.relations.extend(extract_relations(sent, spans, sec.heading))
-                if blk.kind != "field":
-                    rule = extract_rule(sent, sec.heading)
-                    if rule:
-                        ex.rules.append(rule)
-                ex.facts.extend(extract_facts(sent, sec.heading))
-                ex.references.extend(extract_references(sent, doc))
+    gaz = gaz or Gazetteer()
+    parsed = [(sec, blk, split_sentences(blk.text)) for sec in doc.sections for blk in sec.blocks if blk.kind in ANALYSED_KINDS]
+    learned = learn_names((s for _, blk, sents in parsed if blk.kind != "field" for s in sents), gaz)
+    gaz = gaz.with_learned(learned)
+
+    recent: List[str] = []          # artifacts named so far, newest last: what "it" and "the request" can refer to
+    for sec, blk, sents in parsed:
+        for sent in sents:
+            owner = owner_span(sent, gaz)
+            spans = [owner] if owner else find_spans(sent, gaz)
+            if blk.kind == "field":             # "Department: Finance" mentions Finance, not a department
+                spans = [s for s in spans if s.start > sent.find(":")]
+            for sp in spans:
+                ex.mentions.append(Mention(sp.name, sp.kind, sec.heading, sent[:240]))
+            ex.relations.extend(extract_relations(sent, resolve_references(sent, spans, recent), sec.heading))
+            recent.extend(sp.name for sp in spans if sp.kind == "artifact")
+            if blk.kind != "field":
+                rule = extract_rule(sent, sec.heading)
+                if rule:
+                    ex.rules.append(rule)
+            ex.facts.extend(extract_facts(sent, sec.heading))
+            ex.references.extend(extract_references(sent, doc))
     ex.terms = extract_terms(doc)
     ex.processes = extract_processes(doc, gaz, ex.relations)
     return ex
