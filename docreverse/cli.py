@@ -92,6 +92,8 @@ def cmd_processes(args) -> int:
             if args.mermaid:
                 print("\n" + process_mermaid(p))
         return 0
+    if not procs:
+        print("No processes were found. They are recovered from numbered steps or wording such as first, then, finally.")
     for p in procs:
         print(f"- {p['name']}  | owner: {p['owner'] or '?'} | {len(p['steps'])} steps | {model.doc_label(p['doc_id'])}")
     return 0
@@ -230,7 +232,10 @@ def cmd_ask(args) -> int:
 
 
 def cmd_search(args) -> int:
-    for r in _open(args).search(" ".join(args.query), args.k):
+    results = _open(args).search(" ".join(args.query), args.k)
+    if not results:
+        print("No matching text.")
+    for r in results:
         print(f"* {r['title']} > {r['section']}\n  {shorten(r['text'], 300)}\n")
     return 0
 

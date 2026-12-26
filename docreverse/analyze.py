@@ -1,14 +1,15 @@
 """Analyses over the Model: overview, ownership, systems, gaps, conflicts, impact, explanations."""
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
 from .model import Model
-from .textutil import content_words, has_term, jaccard, norm_key
+from .textutil import content_words, has_term, norm_key
 
 DATE_FORMATS = ["%Y-%m-%d", "%B %d, %Y", "%d %B %Y", "%b %d, %Y", "%d %b %Y", "%m/%d/%Y", "%d/%m/%Y", "%Y/%m/%d", "%B %Y"]
 ACRONYM_STOP = set(
@@ -35,6 +36,24 @@ def parse_date(text: str) -> Optional[datetime]:
         except ValueError:
             continue
     return None
+
+
+def similar_pairs(words: List[Set[str]], threshold: float) -> List[List[int]]:
+    """For each set, the later sets that could reach the Jaccard threshold, without comparing every pair.
+
+    Two sets that similar must share one of their rarest words: if A and B overlap in at least `threshold` of either,
+    they cannot differ in all of the first len - ceil(threshold * len) + 1 words of a common order (prefix filtering).
+    """
+    frequency = Counter(w for ws in words for w in ws)
+    index: Dict[str, List[int]] = defaultdict(list)
+    out: List[Set[int]] = [set() for _ in words]
+    for j, ws in enumerate(words):
+        ordered = sorted(ws, key=lambda w: (frequency[w], w))
+        for w in ordered[:len(ordered) - math.ceil(threshold * len(ordered)) + 1]:
+            for i in index[w]:
+                out[i].add(j)
+            index[w].append(j)
+    return [sorted(s) for s in out]
 
 
 class Analyzer:
@@ -147,32 +166,37 @@ class Analyzer:
         return sorted(out, key=lambda f: (order[f.severity], f.kind))
 
     # ------------------------------------------------------------------ conflicting numbers
-    def conflicts(self, min_similarity: float = 0.4, cap: int = 800) -> List[Finding]:
+    def conflicts(self, min_similarity: float = 0.4) -> List[Finding]:
         by_unit: Dict[str, list] = defaultdict(list)
         for f in self.m.facts:
             by_unit[f["unit"]].append(f)
         out: List[Finding] = []
-        seen = set()
-        for unit, facts in by_unit.items():
-            facts = facts[:cap]
+        for facts in by_unit.values():
+            # the same sentence in several documents says the same thing: keep its first occurrence
+            facts = list({(f["sentence"], f["value"]): f for f in reversed(facts)}.values())[::-1]
             words = [content_words(f["sentence"]) for f in facts]
-            for i in range(len(facts)):
-                for j in range(i + 1, len(facts)):
-                    a, b = facts[i], facts[j]
-                    if a["value"] == b["value"] or a["sentence"] == b["sentence"]:
+            about = [ws & SUBJECT_NOUNS for ws in words]
+            # each statement is paired with its closest contradiction only: ten versions of one deadline are ten
+            # findings to look at, not forty-five
+            closest: Dict[int, tuple] = {}
+            for i, similar in enumerate(similar_pairs(words, min_similarity)):
+                for j in similar:
+                    if facts[i]["value"] == facts[j]["value"] or facts[i]["sentence"] == facts[j]["sentence"]:
                         continue
-                    about_a, about_b = words[i] & SUBJECT_NOUNS, words[j] & SUBJECT_NOUNS
-                    if about_a and about_b and not about_a & about_b:
+                    if about[i] and about[j] and not about[i] & about[j]:
                         continue                # a deadline for claims cannot contradict one for access requests
-                    if len(words[i] & words[j]) < 3 or jaccard(words[i], words[j]) < min_similarity:
+                    shared = len(words[i] & words[j])
+                    score = shared / (len(words[i]) + len(words[j]) - shared)
+                    if shared < 3 or score < min_similarity:
                         continue
-                    key = tuple(sorted((a["sentence"], b["sentence"])))
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    out.append(Finding("warn", "conflicting_numbers",
-                                       f"Possible conflict: {a['raw']} vs {b['raw']} in similar statements.",
-                                       [f"{self.m.doc_label(a['doc_id'])}: {a['sentence']}", f"{self.m.doc_label(b['doc_id'])}: {b['sentence']}"]))
+                    for one, other in ((i, j), (j, i)):
+                        if one not in closest or score > closest[one][0]:
+                            closest[one] = (score, other)
+            for i, j in sorted({(min(i, j), max(i, j)) for i, (_, j) in closest.items()}):
+                a, b = facts[i], facts[j]
+                out.append(Finding("warn", "conflicting_numbers",
+                                   f"Possible conflict: {a['raw']} vs {b['raw']} in similar statements.",
+                                   [f"{self.m.doc_label(a['doc_id'])}: {a['sentence']}", f"{self.m.doc_label(b['doc_id'])}: {b['sentence']}"]))
         return out
 
     # ------------------------------------------------------------------ impact & criticality

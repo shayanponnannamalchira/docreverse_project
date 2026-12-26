@@ -22,6 +22,10 @@ looked at until the new rules were committed. The git history shows the order.
 **Do not tune the rules on `heldout/`.** The errors in RESULTS.md are left unfixed on purpose. Once one of them is used to
 change a rule, move the files to `dev/` and write new ones.
 
+Version 1.3 changed file reading after the held-out set had been opened: numbered section titles are no longer taken for
+process steps, a fault that showed in both folders. No extraction rule was changed because of a held-out error, and the
+scores did not move.
+
 ## Labelling rules
 
 - **Entities** are roles, teams, systems and artifacts (forms, requests, documents), as a careful reader would name

@@ -59,7 +59,7 @@ _PASSIVE_RE = re.compile(rf"(?P<aux>\b(?:is|are|was|were|be|been|being)\s+|(?P<c
 
 _DET = r"(?:the|an?|each|every|all|any|our|your|their|its|this|that|these|those|both|both\s+the)"
 _ONLY_DET = re.compile(rf"\s*(?:{_DET}\s+)?", re.I)
-_LINK = re.compile(rf"\s*(?:,\s*)?(?:and|or|as\s+well\s+as)?\s*(?:{_DET}\s+)?", re.I)
+_LINK = re.compile(rf"\s*(?:,\s*|\(\s*)?(?:and/or|and|or|as\s+well\s+as)?\s*(?:{_DET}\s+)?", re.I)
 _CLAUSE_START = re.compile(r"[;:]\s*|,\s+|\s-\s|\b(?:when|if|once|before|after|unless|until|because|while|where|so\s+that|so)\s+", re.I)
 _LEAD_IN = re.compile(rf"\s*(?:(?:and|but|then|so|if|when|once|before|after|unless|until|because|while|finally|next|first|only)\s+)*(?:{_DET}\s+)?", re.I)
 _STOP = re.compile(r";|\b(?:when|if|once|before|after|unless|until|because|while|so\s+that|who|which)\b|,\s*(?:and|but|then|so)\b", re.I)
@@ -243,7 +243,7 @@ class _Sentence:
                 pos = ev.end
                 continue
 
-            direct = before[-1] if before and re.fullmatch(rf"\s*(?:\([^)]*\))?\s*,?\s*(?:to\s+)?{_ADV}",
+            direct = before[-1] if before and re.fullmatch(rf"\s*(?:\([^)]*\)|\))?\s*,?\s*(?:to\s+)?{_ADV}",
                                                            self.text[before[-1].end:ev.start], re.I) else None
             if direct and self._is_noun(ev, direct):
                 continue

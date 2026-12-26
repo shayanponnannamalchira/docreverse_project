@@ -3,9 +3,10 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Set, Tuple
 
 from ..models import Block
+from .encoding import decode
 
 MD_HEAD = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 NUM_HEAD = re.compile(r"^(\d+(?:\.\d+)+)\.?\s+(\S.{1,100})$")             # "2.1 Scope"  (needs an inner dot)
@@ -18,12 +19,69 @@ FIELD_LINE = re.compile(
     r"department|author|status|document id|document code|doc id|revision|date|classification)\s*:\s*(.+)$", re.I)
 
 
+NUM_LINE = re.compile(r"^(\d{1,2})[.)]\s+(\S.*)$")
+FRONT_MATTER = re.compile(r"\A---[ \t]*\n(.*?\n)---[ \t]*(?:\n|\Z)", re.S)
+KEEP_UPPER = re.compile(r"\b(?:[A-Z]{2,6}-\d{2,5}|HR|IT|QA|SOP|SLA|API|VPN|CEO|CFO|CTO|COO|USA|UK|EU|GDPR|ISO)\b")
+_MARKUP = [
+    (re.compile(r"!\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])"), r"\1"),                   # images
+    (re.compile(r"\[([^\]]+)\](?:\([^)]*\)|\[[^\]]*\])"), r"\1"),                    # links
+    (re.compile(r"(\*\*|__)(?=\S)(.+?)(?<=\S)\1"), r"\2"),                            # bold
+    (re.compile(r"(?<![\w*])\*(?=\S)([^*]+?)(?<=\S)\*(?![\w*])"), r"\1"),              # italic
+    (re.compile(r"(?<!\w)_(?=\S)([^_]+?)(?<=\S)_(?!\w)"), r"\1"),
+    (re.compile(r"`([^`]+)`"), r"\1"),
+]
+
+
+def strip_markup(line: str) -> str:
+    """Markdown emphasis, links and code marks hide names: "the **Expense Report**" must read as plain text."""
+    line = re.sub(r"^(\s*)>\s?", r"\1", line)
+    line = re.sub(r"^(\s*[-*+]\s+)\[[ xX]\]\s+", r"\1", line)
+    for rx, repl in _MARKUP:
+        line = rx.sub(repl, line)
+    return line
+
+
+def _title_case(s: str) -> str:
+    out = s.title()
+    for m in KEEP_UPPER.finditer(s):            # "HR-330 LEAVE POLICY" -> "HR-330 Leave Policy"
+        out = out[:m.start()] + m.group(0) + out[m.end():]
+    return out
+
+
+def _numbered_headings(lines: List[str]) -> Set[int]:
+    """Lines such as "2. Approval limits" that title a section. They look like list items, but stand alone, count up
+    1, 2, 3 through the file and have text, not the next number, below them."""
+    found, expected = [], 1
+    for i, line in enumerate(lines):
+        m = NUM_LINE.match(line)
+        if not m or int(m.group(1)) != expected or (i and lines[i - 1].strip()):
+            continue
+        text = m.group(2).strip()
+        if len(text.split()) > 8 or text.endswith((".", ";", ",", "?", "!")):
+            continue
+        below = next((x for x in lines[i + 1:] if x.strip()), "")
+        nxt = NUM_LINE.match(below)
+        if not below or nxt and int(nxt.group(1)) == expected + 1:
+            continue
+        found.append(i)
+        expected += 1
+    return set(found) if len(found) >= 2 else set()
+
+
 def _cells(line: str) -> List[str]:
     return [c.strip() for c in line.strip().strip("|").split("|")]
 
 
-def parse_plaintext(text: str) -> List[Block]:
+def parse_plaintext(text: str, markdown: bool = False) -> List[Block]:
     lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if markdown:
+        fenced = False
+        for n, line in enumerate(lines):
+            if line.strip().startswith("```"):
+                fenced = not fenced
+            elif not fenced:
+                lines[n] = strip_markup(line)
+    numbered = _numbered_headings(lines)
     blocks: List[Block] = []
     para: List[str] = []
 
@@ -59,6 +117,12 @@ def parse_plaintext(text: str) -> List[Block]:
         if m:
             flush()
             blocks.append(Block("heading", m.group(2).strip(), len(m.group(1))))
+            i += 1
+            continue
+
+        if i in numbered:
+            flush()
+            blocks.append(Block("heading", s, 2))
             i += 1
             continue
 
@@ -102,7 +166,7 @@ def parse_plaintext(text: str) -> List[Block]:
         if s.isupper() and 3 <= len(s) <= 80 and re.search(r"[A-Z]{3}", s) and not LIST_ITEM.match(line) \
                 and not s.endswith((".", ":")):
             flush()
-            blocks.append(Block("heading", s.title(), 1))
+            blocks.append(Block("heading", _title_case(s), 1))
             i += 1
             continue
 
@@ -119,7 +183,9 @@ def parse_plaintext(text: str) -> List[Block]:
                 if not nxt.strip():
                     break
                 nindent = len(nxt) - len(nxt.lstrip())
-                if nindent > indent and not LIST_ITEM.match(nxt) and not MD_HEAD.match(nxt.strip()):
+                # text wrapped at the margin continues the item as long as its sentence is unfinished
+                unfinished = not item[-1].endswith((".", "!", "?", ":", ";")) and not FIELD_LINE.match(nxt.strip()) and nxt.strip()[0] not in "|`"
+                if (nindent > indent or unfinished) and not LIST_ITEM.match(nxt) and not MD_HEAD.match(nxt.strip()):
                     item.append(nxt.strip())
                     i += 1
                 else:
@@ -140,10 +206,16 @@ def parse_plaintext(text: str) -> List[Block]:
 
 
 def load_text(path: Path) -> Tuple[List[Block], Dict[str, str]]:
-    raw = path.read_bytes()
-    for enc in ("utf-8-sig", "utf-8", "cp1252", "latin-1"):
-        try:
-            return parse_plaintext(raw.decode(enc)), {}
-        except UnicodeDecodeError:
-            continue
-    return [], {}
+    text = decode(path.read_bytes()).replace("\r\n", "\n")
+    markdown = path.suffix.lower() in (".md", ".markdown")
+    meta: Dict[str, str] = {}
+    front = FRONT_MATTER.match(text) if markdown else None
+    if front:
+        for line in front.group(1).splitlines():
+            key, sep, value = line.partition(":")
+            if sep and value.strip() and re.fullmatch(r"[A-Za-z][\w \-]*", key):
+                meta[re.sub(r"[_\-]", " ", key).strip().lower()] = value.strip().strip("\"'")
+        text = text[front.end():]
+    blocks = parse_plaintext(text, markdown)
+    fields = [Block("field", f"{k.title()}: {v}") for k, v in meta.items() if FIELD_LINE.match(f"{k}: {v}")]
+    return fields + blocks, meta

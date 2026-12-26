@@ -125,4 +125,4 @@ def build_report(model: Model, analyzer: Optional[Analyzer] = None, today: Optio
     out.append("")
 
     out += ["## 10. Knowledge graph (top nodes)", "", "```mermaid", model.graph.to_mermaid(), "```", ""]
-    return "\n".join(out)
+    return "\n".join(out).replace("<", "&lt;")       # quoted text is content, not markup

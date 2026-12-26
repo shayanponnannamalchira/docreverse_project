@@ -14,9 +14,9 @@ from .extract.processes import extract_processes
 from .extract.relations import extract_relations
 from .extract.rules import extract_rule
 from .ingest import load_document
-from .models import Document, Extraction, Mention
+from .models import Document, Extraction, Mention, Relation
 from .store import Store
-from .textutil import split_sentences
+from .textutil import shorten, split_sentences
 
 ANALYSED_KINDS = {"paragraph", "list_item", "table_row", "field", "comment"}
 
@@ -38,6 +38,23 @@ def owner_span(text: str, gaz: Optional[Gazetteer]) -> Optional[Span]:
     return Span(m.start(1), m.end(1), name, "team")
 
 
+def _row_relations(row: str, gaz: Gazetteer, recent: List[str], section: str) -> List[Relation]:
+    """A responsibility table has the subject in one cell and the verb in another: "Role: Auditor; Task: Checks the ..."."""
+    cells = [c.partition(": ")[2] or c for c in row.split("; ")]
+    name = cells[0].strip()
+    who = any(s.kind in ("role", "team") and s.end - s.start == len(name) for s in find_spans(name, gaz))
+    if not who:
+        return []
+    out: List[Relation] = []
+    for cell in (c.strip() for c in cells[1:]):
+        if cell[:1].isupper() and " " in cell:
+            sent = f"{name} {cell[0].lower()}{cell[1:]}"
+            for r in extract_relations(sent, resolve_references(sent, find_spans(sent, gaz), recent), section):
+                r.evidence = shorten(row, 240)          # quote the document, not the sentence made from it
+                out.append(r)
+    return out
+
+
 def analyse_document(doc: Document, gaz: Optional[Gazetteer] = None) -> Extraction:
     ex = Extraction()
     gaz = gaz or Gazetteer()
@@ -55,6 +72,8 @@ def analyse_document(doc: Document, gaz: Optional[Gazetteer] = None) -> Extracti
             for sp in spans:
                 ex.mentions.append(Mention(sp.name, sp.kind, sec.heading, sent[:240]))
             ex.relations.extend(extract_relations(sent, resolve_references(sent, spans, recent), sec.heading))
+            if blk.kind == "table_row":
+                ex.relations.extend(_row_relations(sent, gaz, recent, sec.heading))
             recent.extend(sp.name for sp in spans if sp.kind == "artifact")
             if blk.kind != "field":
                 rule = extract_rule(sent, sec.heading)

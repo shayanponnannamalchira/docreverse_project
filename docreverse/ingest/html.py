@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from ..models import Block
+from .encoding import decode, html_charset
 
 _BLOCK_TAGS = {"p", "div", "section", "article", "main", "blockquote", "dd", "dt"}
 
@@ -117,6 +118,7 @@ def parse_html(html: str) -> Tuple[List[Block], str]:
 
 
 def load_html(path: Path) -> Tuple[List[Block], Dict[str, str]]:
-    html = path.read_bytes().decode("utf-8", errors="replace")
+    raw = path.read_bytes()
+    html = decode(raw, html_charset(raw))
     blocks, title = parse_html(html)
     return blocks, ({"title": title} if title else {})

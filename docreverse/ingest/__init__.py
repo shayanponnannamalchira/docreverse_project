@@ -5,9 +5,10 @@ from pathlib import Path
 
 from ..models import Document
 from ..structure import build_document
+from .errors import LoaderError
 from .html import load_html
 from .office import load_docx, load_pptx, load_xlsx
-from .other import LoaderError, load_csv, load_eml, load_pdf
+from .other import load_csv, load_eml, load_pdf
 from .text import load_text
 
 LOADERS = {
@@ -25,6 +26,10 @@ def load_document(path) -> Document:
     if loader is None:
         raise LoaderError(f"Unsupported file type: {p.suffix or '(none)'}")
     blocks, meta = loader(p)
+    if not any(b.text.strip() for b in blocks):
+        raise LoaderError("the file contains no text")
+    if sum(b.text.count("\x00") for b in blocks):
+        raise LoaderError("this is not a text file")
     return build_document(p, blocks, meta)
 
 

@@ -1,8 +1,10 @@
 """What changed between two versions of a set of documents: in the way of working, not in the wording."""
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
+from pathlib import Path
 from typing import Dict, List, Tuple
 
 from .model import Model
@@ -20,6 +22,12 @@ class Change:
 
 def _doc_key(d: dict) -> str:
     return d["doc_code"] or norm_key(d["title"])
+
+
+def _by_key(model: Model) -> Dict[str, dict]:
+    """Documents by code or title. Two that share it are told apart by file name, so neither is lost."""
+    count = Counter(_doc_key(d) for d in model.docs.values())
+    return {_doc_key(d) + (f" {Path(d['path']).name}" if count[_doc_key(d)] > 1 else ""): d for d in model.docs.values()}
 
 
 def _steps(old: List[str], new: List[str], where: str) -> List[Change]:
@@ -40,8 +48,7 @@ def _steps(old: List[str], new: List[str], where: str) -> List[Change]:
 
 def compare(old: Model, new: Model) -> List[Change]:
     out: List[Change] = []
-    old_docs = {_doc_key(d): d for d in old.docs.values()}
-    new_docs = {_doc_key(d): d for d in new.docs.values()}
+    old_docs, new_docs = _by_key(old), _by_key(new)
     out += [Change("removed", "document", old.doc_label(old_docs[k]["id"]), "") for k in sorted(old_docs.keys() - new_docs.keys())]
     out += [Change("added", "document", new.doc_label(new_docs[k]["id"]), "") for k in sorted(new_docs.keys() - old_docs.keys())]
 

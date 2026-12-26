@@ -13,16 +13,14 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 from ..models import Block
+from .encoding import decode
+from .errors import LoaderError
 from .html import parse_html
 from .text import parse_plaintext
 
 
-class LoaderError(Exception):
-    pass
-
-
 def load_csv(path: Path, max_rows: int = 1000) -> Tuple[List[Block], Dict[str, str]]:
-    raw = path.read_bytes().decode("utf-8-sig", errors="replace")
+    raw = decode(path.read_bytes())
     try:
         dialect = csv.Sniffer().sniff(raw[:4096], delimiters=",;\t|")
     except csv.Error:

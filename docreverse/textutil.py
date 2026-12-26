@@ -6,6 +6,7 @@ from typing import List, Set
 
 _ABBREVIATIONS = ["e.g.", "i.e.", "etc.", "vs.", "No.", "Dr.", "Mr.", "Ms.", "Mrs.", "Inc.", "Ltd.", "approx.", "St."]
 _PLACEHOLDER = "\x00"
+_MAX_SENTENCE = 1500      # text without full stops (pasted lists, logs) is cut here: analysis time grows with length
 
 
 def split_sentences(text: str) -> List[str]:
@@ -15,7 +16,15 @@ def split_sentences(text: str) -> List[str]:
         t = t.replace(abbr, abbr.replace(".", _PLACEHOLDER))
     t = re.sub(r"(?<=\d)\.(?=\d)", _PLACEHOLDER, t)
     parts = re.split(r'(?<=[.!?])\s+(?=[A-Z0-9"\'(\[])', t)
-    return [p.replace(_PLACEHOLDER, ".").strip() for p in parts if p.strip()]
+    out: List[str] = []
+    for p in parts:
+        while len(p) > _MAX_SENTENCE:
+            cut = p.rfind(" ", 0, _MAX_SENTENCE)
+            cut = cut if cut > 0 else _MAX_SENTENCE
+            out.append(p[:cut])
+            p = p[cut:].lstrip()
+        out.append(p)
+    return [p.replace(_PLACEHOLDER, ".").strip() for p in out if p.strip()]
 
 
 # Words that often precede an entity name but are not part of it ("The Finance Manager", "Notify Line Manager").

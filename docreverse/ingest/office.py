@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 from ..models import Block
+from .errors import LoaderError
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
@@ -21,6 +22,21 @@ P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 M = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 R = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
 PKG_REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+
+
+MC_FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
+MAX_UNPACKED = 300 * 1024 * 1024
+
+
+def _open(path: Path) -> zipfile.ZipFile:
+    try:
+        z = zipfile.ZipFile(path)
+    except zipfile.BadZipFile:
+        raise LoaderError("not a valid Office file. It may be damaged, password-protected or in the old .doc/.xls/.ppt format") from None
+    if sum(i.file_size for i in z.infolist()) > MAX_UNPACKED:       # a small file can unpack to fill the memory
+        z.close()
+        raise LoaderError("the file is too large once unpacked")
+    return z
 
 
 def _read_xml(z: zipfile.ZipFile, name: str):
@@ -73,7 +89,11 @@ def _docx_styles(z: zipfile.ZipFile) -> Dict[str, str]:
 
 def _para_text(p) -> str:
     parts = []
+    # a text box is stored twice, the second time for old programs
+    repeated = {id(x) for f in p.iter(MC_FALLBACK) for x in f.iter()}
     for el in p.iter():
+        if id(el) in repeated:
+            continue
         if el.tag == W + "t" and el.text:
             parts.append(el.text)
         elif el.tag == W + "tab":
@@ -83,15 +103,26 @@ def _para_text(p) -> str:
     return " ".join("".join(parts).split())
 
 
+def _body_items(parent):
+    """Paragraphs and tables in order, including those inside content controls (form templates put everything there)."""
+    for child in parent:
+        if child.tag == W + "sdt":
+            content = child.find(W + "sdtContent")
+            if content is not None:
+                yield from _body_items(content)
+        else:
+            yield child
+
+
 def load_docx(path: Path) -> Tuple[List[Block], Dict[str, str]]:
     blocks: List[Block] = []
-    with zipfile.ZipFile(path) as z:
+    with _open(path) as z:
         root = _read_xml(z, "word/document.xml")
         if root is None:
             return [], {}
         styles, numbering = _docx_styles(z), _docx_numbering(z)
         body = root.find(W + "body")
-        for child in (body if body is not None else []):
+        for child in _body_items(body if body is not None else []):
             if child.tag == W + "p":
                 text = _para_text(child)
                 if not text:
@@ -145,6 +176,18 @@ def _slide_number(name: str) -> int:
     return int(m.group(1)) if m else 0
 
 
+def _slides_in_order(z: zipfile.ZipFile) -> List[str]:
+    """The order shown on screen. File numbers only say in which order the slides were made."""
+    files = sorted((n for n in z.namelist() if re.match(r"ppt/slides/slide\d+\.xml$", n)), key=_slide_number)
+    deck, rels = _read_xml(z, "ppt/presentation.xml"), _read_xml(z, "ppt/_rels/presentation.xml.rels")
+    if deck is None or rels is None:
+        return files
+    targets = {r.get("Id"): posixpath.normpath(posixpath.join("/ppt", r.get("Target", ""))).lstrip("/")
+               for r in rels.findall(PKG_REL + "Relationship")}
+    shown = [targets.get(s.get(R + "id"), "") for s in deck.iter(P + "sldId")]
+    return [n for n in shown if n in files] or files
+
+
 def _pptx_paragraphs(shape_root) -> List[Tuple[str, int, bool]]:
     out = []
     for p in shape_root.iter(A + "p"):
@@ -159,9 +202,8 @@ def _pptx_paragraphs(shape_root) -> List[Tuple[str, int, bool]]:
 
 def load_pptx(path: Path) -> Tuple[List[Block], Dict[str, str]]:
     blocks: List[Block] = []
-    with zipfile.ZipFile(path) as z:
-        slides = sorted((n for n in z.namelist() if re.match(r"ppt/slides/slide\d+\.xml$", n)), key=_slide_number)
-        for name in slides:
+    with _open(path) as z:
+        for position, name in enumerate(_slides_in_order(z), start=1):
             root = _read_xml(z, name)
             n = _slide_number(name)
             title, body = None, []
@@ -177,7 +219,7 @@ def load_pptx(path: Path) -> Tuple[List[Block], Dict[str, str]]:
                     cells = [" ".join("".join(t.text or "" for t in tc.iter(A + "t")).split()) for tc in tr.iter(A + "tc")]
                     if any(cells):
                         body.append((" | ".join(cells), 0, False))
-            blocks.append(Block("heading", title or f"Slide {n}", 2))
+            blocks.append(Block("heading", title or f"Slide {position}", 2))
             for text, lvl, numbered in body:
                 blocks.append(Block("list_item", text, lvl, numbered))
             # speaker notes (linked via the slide's relationships)
@@ -203,7 +245,7 @@ def _col_row(ref: str) -> Tuple[str, int]:
 
 def load_xlsx(path: Path, max_rows: int = 500, max_formulas: int = 300) -> Tuple[List[Block], Dict[str, str]]:
     blocks: List[Block] = []
-    with zipfile.ZipFile(path) as z:
+    with _open(path) as z:
         shared: List[str] = []
         sst = _read_xml(z, "xl/sharedStrings.xml")
         if sst is not None:
